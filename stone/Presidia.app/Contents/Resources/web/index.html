@@ -1,13 +1,17 @@
 <!DOCTYPE html>
+<!-- Copyright (c) 2026 Marco Mancuso. Tutti i diritti riservati.
+   Software proprietario: vietate copia, modifica, distribuzione, analisi e retroingegneria
+   senza autorizzazione scritta del titolare. Proprietary software - reverse engineering prohibited. -->
 <html lang="it">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gestione DVR Stone</title>
+  <title>Presidia</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="presidia-ui.css">
   <script>
     // Anti-flash: applica il tema salvato prima del render
     (function(){
@@ -19,7 +23,7 @@
     })();
   </script>
 </head>
-<body>
+<body class="p-app">
 
 <!-- Splash AutoCAD-style: finestra separata frameless (web/splash.html), non più overlay qui. -->
 
@@ -29,9 +33,6 @@
        BARRA LATERALE (navigazione)
   ══════════════════════════════════════════════════════════════ -->
   <nav id="rail">
-    <div id="rail-logo" onclick="App.showHome()" title="Presidia">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-    </div>
     <button class="rail-item" id="rail-home" onclick="App.showHome()" title="Home">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
     </button>
@@ -46,7 +47,7 @@
     <button class="rail-item" onclick="App.showConfig()" title="Impostazioni">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
-    <div class="rail-ver" title="Clicca per controllare gli aggiornamenti" onclick="App.controllaAggiornamenti()">V 1.8</div>
+    <div class="rail-ver" title="Clicca per controllare gli aggiornamenti" onclick="App.controllaAggiornamenti()">V 1.9</div>
   </nav>
 
   <div id="app-body">
@@ -179,10 +180,10 @@
 
     <!-- ── CLIENT DETAIL ────────────────────────────────────────── -->
     <div id="view-client" class="view">
-      <button class="btn-back-link" onclick="App.showHome()">
+      <button class="btn-back-link" id="cx-back" onclick="App.backClient()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-        Tutti i DVR
+        <span id="cx-back-t">Tutti i DVR</span>
       </button>
 
       <!-- Testata navy (Command Center) -->
@@ -195,15 +196,13 @@
         </div>
         <div class="cd-hero-right">
           <div class="cd-hero-actions">
-            <button class="cd-hbtn cd-hbtn--download" onclick="App.compileAllToFolder('docx')"
-                    title="Scarica tutto: capitoli, Allegati, Piano di intervento e Lettera di consegna">
+            <button class="cd-hbtn cd-hbtn--download" id="cd-download-btn" style="display:none" onclick="App.compileAllToFolder('all')"
+                    title="Scarica tutto (Word + PDF): capitoli, Allegati, Piano di intervento e Lettera di consegna">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
               Scarica tutto il DVR
             </button>
-            <button class="cd-hbtn cd-hbtn--solid" onclick="App.openChecklist()">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="m17 12 2 2 4-4"/></svg>
-              Checklist
-            </button>
+            <button class="cd-hbtn" id="cd-word-btn" onclick="App.compileAllToFolder('docx')" title="Genera ed esporta il DVR in Word (.docx)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Esporta Word</button>
+            <button class="cd-hbtn" id="cd-pdf-btn" onclick="App.compileAllToFolder('pdf')" title="Genera ed esporta il DVR in PDF"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Esporta PDF</button>
           </div>
           <div class="cd-hero-prog">
             <div class="cd-hero-bar"><i id="cd-hero-fill"></i></div>
@@ -217,7 +216,7 @@
           <div id="dvr-type-bar" class="dvr-type-bar" style="display:none"></div>
 
           <!-- Schede della scheda cliente (nascoste sul menu, visibili dentro una sezione) -->
-          <div id="client-sections" class="cx-tabs" style="display:none">
+          <div id="client-sections" class="cx-tabs" style="display:none !important">
             <button class="cx-tab cx-tab--menu" data-sec="menu"
                     onclick="App.setClientSection('menu')">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -252,7 +251,7 @@
             <!-- Menu a categorie: si espande al passaggio del mouse, una sola click per scegliere -->
             <div class="cxacc">
               <div class="cxacc-item" tabindex="0" data-mod="dvr">
-                <div class="cxacc-head" onclick="this.parentElement.classList.toggle('open')">
+                <div class="cxacc-head" onclick="this.parentElement.classList.add('open')">
                   <span class="cxmenu-group-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
                   <span class="cxacc-txt"><span class="cxacc-tt">DVR</span><span class="cxacc-sb">Documento di Valutazione dei Rischi</span></span>
                                     <svg class="cxacc-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -281,7 +280,7 @@
                 </div></div>
               </div>
               <div class="cxacc-item cxacc-item--dev" tabindex="0" data-mod="haccp">
-                <div class="cxacc-head" onclick="this.parentElement.classList.toggle('open')">
+                <div class="cxacc-head" onclick="this.parentElement.classList.add('open')">
                   <span class="cxmenu-group-ic cxmenu-group-ic--soon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span>
                   <span class="cxacc-txt"><span class="cxacc-tt">HACCP</span><span class="cxacc-sb">Igiene e sicurezza alimentare</span></span>
                   <span class="cxmenu-group-chip cxmenu-group-chip--lock"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:-1px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>In sviluppo</span>
@@ -296,7 +295,7 @@
                 </div></div>
               </div>
               <div class="cxacc-item cxacc-item--off" tabindex="0" data-mod="ras">
-                <div class="cxacc-head" onclick="this.parentElement.classList.toggle('open')">
+                <div class="cxacc-head" onclick="this.parentElement.classList.add('open')">
                   <span class="cxmenu-group-ic cxmenu-group-ic--soon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></span>
                   <span class="cxacc-txt"><span class="cxacc-tt">RAS</span><span class="cxacc-sb">Relazione Annuale Sicurezza</span></span>
                   <span class="cxmenu-group-chip" id="mod-ras-chip">Nessun JSON RAS</span>
@@ -311,7 +310,7 @@
                 </div></div>
               </div>
               <div class="cxacc-item cxacc-item--dev" tabindex="0" data-mod="cantieri">
-                <div class="cxacc-head" onclick="this.parentElement.classList.toggle('open')">
+                <div class="cxacc-head" onclick="this.parentElement.classList.add('open')">
                   <span class="cxmenu-group-ic cxmenu-group-ic--soon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="m5 20 5.5-14h3L19 20"/><path d="M8.5 12h7"/></svg></span>
                   <span class="cxacc-txt"><span class="cxacc-tt">Cantieri</span><span class="cxacc-sb">Sicurezza nei cantieri temporanei e mobili</span></span>
                   <span class="cxmenu-group-chip cxmenu-group-chip--lock"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:-1px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>In sviluppo</span>
@@ -336,7 +335,7 @@
                 </div></div>
               </div>
               <div class="cxacc-item cxacc-item--dev" tabindex="0" data-mod="commerciale">
-                <div class="cxacc-head" onclick="this.parentElement.classList.toggle('open')">
+                <div class="cxacc-head" onclick="this.parentElement.classList.add('open')">
                   <span class="cxmenu-group-ic cxmenu-group-ic--soon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
                   <span class="cxacc-txt"><span class="cxacc-tt">Commerciale</span><span class="cxacc-sb"></span></span>
                   <span class="cxmenu-group-chip cxmenu-group-chip--lock"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:-1px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>In sviluppo</span>
@@ -456,6 +455,7 @@
 
           <!-- ── Pannello LETTERA DI CONSEGNA ─────────────────────────── -->
           <div id="sec-lettera" class="cx-pane" style="display:none">
+            <div class="pj-wrap">
             <div class="alg-head">
               <div>
                 <div class="alg-title">Lettera di consegna</div>
@@ -463,18 +463,33 @@
                   Includi/escludi i riquadri e compila i campi mancanti; rossi e gialli restano come nel modello.</div>
               </div>
               <div class="alg-head-actions">
+                <button type="button" class="alg-btn alg-vb-btn" id="lettera-vb-btn" onclick="App.toggleVerbale()"
+                        title="Affianca il verbale di sopralluogo PDF: compili a sinistra, a destra lo leggi (scorri e ingrandisci)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                  <span class="vb-lbl">Affianca verbale</span>
+                </button>
                 <button class="alg-btn" onclick="App.apriCartellaLettera()">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
                   Apri cartella
                 </button>
-                <button class="alg-btn alg-btn--solid" onclick="App.generaLettera()">
+                <button class="alg-btn alg-btn--solid pj-gen" onclick="App.generaLettera()">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                   Genera lettera
                 </button>
               </div>
             </div>
-            <div id="lettera-toolbar" class="lett-toolbar"></div>
-            <div id="lettera-body" class="lett-body"></div>
+            <div class="pj-step"><span class="pj-num">1</span><div><b>Prescrizioni della lettera</b><small>Scelte in automatico dal sopralluogo: spunta per includere o togliere un riquadro, apri la riga per correggere i campi da compilare.</small></div></div>
+            <div class="pj-list">
+              <div id="lettera-toolbar" class="lett-toolbar"></div>
+              <div id="lettera-body" class="lett-body"></div>
+            </div>
+            <div class="pj-foot">
+              <button class="alg-btn alg-btn--solid pj-gen" onclick="App.generaLettera()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Genera lettera
+              </button>
+            </div>
+            </div>
           </div>
         </div>
     </div>
@@ -494,7 +509,8 @@
     <!-- ── CHAPTER FORM ──────────────────────────────────────────── -->
     <!-- ── RAS (Relazione Annuale Sicurezza condomini) ───────────── -->
     <div id="view-ras" class="view">
-      <button class="btn-back-link" onclick="App.showHome()">
+      <div class="p-page">
+      <button class="btn-back-link" onclick="App.tornaIndietroDa()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         Home
@@ -505,13 +521,18 @@
           <div class="alg-sub">Carica il JSON esportato dalla checklist RAS: il software compila Relazione sicurezza, Registro interventi e Checklist dei fornitori. Le foto non si importano: nel Word trovi i segnaposto da sostituire a mano.</div>
         </div>
         <div class="alg-head-actions">
-          <button class="alg-btn alg-btn--solid" onclick="App.rasScegli()">
+          <button class="alg-btn alg-btn--solid" onclick="App.apriDrive('RAS')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Cerca su Drive
+          </button>
+          <button class="alg-btn" onclick="App.rasScegli()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Carica JSON RAS
           </button>
         </div>
       </div>
       <div id="ras-body"></div>
+      </div>
     </div>
 
     <div id="view-form" class="view">
@@ -525,7 +546,12 @@
           </svg>
           <span id="form-topbar-back-label">Home</span>
         </button>
-        <span id="form-topbar-step">CAPITOLO 1</span>
+        <span id="form-topbar-step" class="p-h3">Cap. 1</span>
+        <button type="button" id="form-topbar-checklist" class="form-topbar-ck" onclick="App.toggleChecklistSplit()"
+                title="Affianca il report tecnico PDF del cliente: compili a sinistra, a destra lo leggi (scorri e ingrandisci)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          <span class="ck-lbl">Affianca report tecnico</span>
+        </button>
         <span id="form-topbar-saved" style="display:none">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round">
@@ -537,17 +563,18 @@
         </span>
       </div>
 
+      <div id="form-split">
+      <div id="form-main">
       <div id="form-scroll">
         <!-- Progress pills (popolate da JS) -->
         <div class="progress-pills" id="progress-pills"></div>
 
         <!-- Sezione: campi auto -->
         <div class="auto-section" id="auto-section">
-          <div class="auto-section-header" onclick="App.toggleAutoSection()">
-            <span class="auto-header-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span class="auto-header-text">Dati estratti automaticamente dal file</span>
-            <span class="auto-header-count" id="auto-count">0 campi</span>
-            <span class="auto-toggle"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+          <div class="p-alert p-alert--success auto-section-header" role="note" onclick="App.toggleAutoSection()">
+            <span class="p-alert__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg></span>
+            <div class="p-alert__body"><p><span class="p-alert__title">Dati estratti automaticamente dal file.</span> <span class="p-count" id="auto-count">0 campi</span></p></div>
+            <span class="auto-toggle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
           </div>
           <div class="auto-fields-grid" id="auto-fields-grid">
             <!-- popolato da JS -->
@@ -578,11 +605,39 @@
           Prossimo Capitolo →
         </button>
       </div>
+      </div><!-- /form-main -->
+      <div id="form-resizer" title="Trascina per ridimensionare"></div>
+      <aside id="form-checklist-pane" aria-label="Report tecnico del cliente">
+        <div class="ck-head">
+          <span class="ck-title">Report tecnico</span>
+          <span class="ck-zoom">
+            <button type="button" class="ck-zb" onclick="App.ckZoom(-1)" title="Riduci">−</button>
+            <button type="button" class="ck-zv" id="ck-zoom-val" onclick="App.ckZoom(0)" title="Adatta alla larghezza">100%</button>
+            <button type="button" class="ck-zb" onclick="App.ckZoom(1)" title="Ingrandisci">+</button>
+          </span>
+          <button type="button" class="ck-x" onclick="App.toggleChecklistSplit()" title="Chiudi il report tecnico">✕</button>
+        </div>
+        <div id="ck-scroll"><div id="ck-pages"></div></div>
+      </aside>
+      </div><!-- /form-split -->
     </div>
+
+    <aside id="vb-pane" aria-label="Verbale di sopralluogo">
+      <div class="ck-head">
+        <span class="ck-title">Verbale di sopralluogo</span>
+        <span class="ck-zoom">
+          <button type="button" class="ck-zb" onclick="App.vbZoom(-1)" title="Riduci">−</button>
+          <button type="button" class="ck-zv" id="vb-zoom-val" onclick="App.vbZoom(0)" title="Adatta alla larghezza">100%</button>
+          <button type="button" class="ck-zb" onclick="App.vbZoom(1)" title="Ingrandisci">+</button>
+        </span>
+        <button type="button" class="ck-x" onclick="App.toggleVerbale()" title="Chiudi il verbale">✕</button>
+      </div>
+      <div id="vb-scroll" class="ck-scroll-like"><div id="vb-pages"></div></div>
+    </aside>
 
     <!-- ── CONFIG ────────────────────────────────────────────────── -->
     <div id="view-config" class="view">
-      <button class="btn-back" onclick="App.showHome()">
+      <button class="btn-back" onclick="App.tornaIndietroDa()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
@@ -676,6 +731,8 @@
 ══════════════════════════════════════════════════════════════ -->
 <div id="toast-container"></div>
 
+<script src="tm.js"></script>
+<script src="presidia-ui.js"></script>
 <script src="app.js"></script>
 
 <!-- ── Maschera «JSON dei tecnici» (Drive), in sovrimpressione ───────────── -->
@@ -683,7 +740,7 @@
   <div class="drv-card" role="dialog" aria-modal="true" aria-label="JSON dei tecnici">
     <div class="drv-top">
       <div class="drv-top-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
-      <div class="drv-top-tx"><div class="drv-top-t">JSON dei tecnici</div><div class="drv-top-s" id="drv-sub">Scegli il cliente e scarica il JSON caricato dal tecnico</div></div>
+      <div class="drv-top-tx"><div class="drv-top-t" id="drv-title">JSON dei tecnici</div><div class="drv-top-s" id="drv-sub">Scegli il cliente e scarica il JSON caricato dal tecnico</div></div>
       <button class="drv-btn" onclick="App.driveApriBrowser()" title="Apre la cartella Drive nel browser">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         Apri Drive nel browser</button>

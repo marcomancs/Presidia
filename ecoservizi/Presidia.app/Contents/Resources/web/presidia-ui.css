@@ -1,0 +1,288 @@
+/* =====================================================================
+   PRESIDIA UI — stile comune
+   Unica fonte di colori, misure e componenti dell'interfaccia.
+   Regole d'uso: DESIGN.md. Esempi dal vivo: catalogo.html.
+   Tutte le classi iniziano con "p-" per non scontrarsi con il CSS esistente.
+   Non scrivere colori o misure "a mano" nelle schermate: usa queste variabili.
+   ===================================================================== */
+
+/* ---------- 1. VARIABILI — tema chiaro ---------- */
+:root {
+  /* Font: quello già in uso nel software (Hanken Grotesk, lo stesso di style.css) */
+  --p-font: "Hanken Grotesk", "Segoe UI", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --p-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Colori di base */
+  --p-primary: #103d5e;          /* azioni principali, opzione scelta */
+  --p-primary-hover: #0c3150;
+  --p-on-primary: #ffffff;       /* testo sopra il primario */
+  --p-bg: #f4f5f7;               /* sfondo pagina */
+  --p-surface: #ffffff;          /* card, campi, pulsanti secondari */
+  --p-surface-muted: #f7f8fa;    /* riquadri dentro le card */
+  --p-border: #e3e6ea;           /* bordi di card e separatori */
+  --p-border-control: #d9dde2;   /* bordi di campi e pulsanti */
+  --p-border-dashed: #b9c9d6;    /* pulsante "aggiungi blocco", stati vuoti */
+  --p-text: #1a1f27;
+  --p-text-secondary: #6b7480;
+  --p-text-label: #3d4655;
+  --p-sidebar: #103d5e;
+  --p-sidebar-icon: #b9c9d6;
+  --p-sidebar-icon-active: #ffffff;
+  --p-group-header: #103d5e;     /* intestazione gruppi / aree / locali */
+  --p-focus: 0 0 0 3px rgba(16, 61, 94, 0.25);
+
+  /* Colori con significato (solo stati e rischi, mai decorazione) */
+  --p-success-bg: #e6f4ea;  --p-success-text: #1e7a34;  --p-success-border: #bfe1c9;
+  --p-warning-bg: #fdf0d5;  --p-warning-text: #8a5f00;  --p-warning-border: #f1d9a6;
+  --p-danger-bg:  #fde8e7;  --p-danger-text:  #b42318;  --p-danger-border:  #f4c4c0;
+  --p-info-bg:    #eaf1f8;  --p-info-text:    #103d5e;  --p-info-border:    #c9dbea;
+  --p-neutral-bg: #eef0f3;  --p-neutral-text: #5b6470;  --p-neutral-border: #dde1e6;
+
+  /* Testi */
+  --p-fs-page: 24px;     /* titolo pagina */
+  --p-fs-section: 17px;  /* titolo sezione */
+  --p-fs-body: 14px;     /* testo normale, righe, campi */
+  --p-fs-label: 13px;    /* etichette campo, pulsanti piccoli, percorso */
+  --p-fs-note: 12px;     /* note, etichette di stato */
+  --p-fw-regular: 400;
+  --p-fw-medium: 500;
+  --p-fw-bold: 600;
+
+  /* Spaziature: usare solo questi valori */
+  --p-s1: 4px; --p-s2: 8px; --p-s3: 12px; --p-s4: 16px; --p-s5: 24px; --p-s6: 32px; --p-s7: 40px;
+
+  /* Angoli */
+  --p-radius: 8px;        /* controlli: pulsanti, campi, selettori */
+  --p-radius-card: 12px;  /* card, avvisi, intestazioni gruppo */
+  --p-radius-pill: 999px; /* etichette di stato */
+
+  /* Larghezze contenuto */
+  --p-page-width: 1040px;
+  --p-page-width-wide: 1200px;
+  --p-sidebar-width: 72px;
+}
+
+/* ---------- 2. VARIABILI — tema scuro ----------
+   Adattare il selettore al meccanismo già usato dal software per il tema scuro. */
+[data-theme="dark"] {
+  --p-primary: #4e92cc;
+  --p-primary-hover: #66a3d6;
+  --p-on-primary: #0b1622;
+  --p-bg: #0f141b;
+  --p-surface: #171d26;
+  --p-surface-muted: #1c232e;
+  --p-border: #262e3a;
+  --p-border-control: #323b48;
+  --p-border-dashed: #3d4a5a;
+  --p-text: #ecebe6;
+  --p-text-secondary: #949daa;
+  --p-text-label: #b8bfc9;
+  --p-sidebar: #0b1118;
+  --p-sidebar-icon: #6f7c8c;
+  --p-sidebar-icon-active: #ecebe6;
+  --p-group-header: #1d3b57;
+  --p-focus: 0 0 0 3px rgba(78, 146, 204, 0.35);
+
+  --p-success-bg: #15301f;  --p-success-text: #7ed39a;  --p-success-border: #24503a;
+  --p-warning-bg: #33280f;  --p-warning-text: #f0c766;  --p-warning-border: #554318;
+  --p-danger-bg:  #3a1a19;  --p-danger-text:  #f29b93;  --p-danger-border:  #5c2a27;
+  --p-info-bg:    #142638;  --p-info-text:    #9cc4e6;  --p-info-border:    #24405c;
+  --p-neutral-bg: #222a35;  --p-neutral-text: #a7b0bc;  --p-neutral-border: #313a47;
+}
+
+/* ---------- 3. BASE ---------- */
+.p-app { font-family: var(--p-font); color: var(--p-text); background: var(--p-bg); font-size: var(--p-fs-body); line-height: 1.5; }
+.p-app *, .p-app *::before, .p-app *::after { box-sizing: border-box; }
+.p-app :focus-visible { outline: none; box-shadow: var(--p-focus); }
+
+/* ---------- 4. STRUTTURA PAGINA ---------- */
+.p-sidebar { width: var(--p-sidebar-width); background: var(--p-sidebar); display: flex; flex-direction: column; align-items: center; gap: 18px; padding: var(--p-s5) 0; }
+.p-sidebar__item { color: var(--p-sidebar-icon); background: none; border: 0; padding: var(--p-s2); border-radius: var(--p-radius); cursor: pointer; }
+.p-sidebar__item[aria-current="page"], .p-sidebar__item:hover { color: var(--p-sidebar-icon-active); }
+
+.p-page { max-width: var(--p-page-width); margin: 0 auto; padding: var(--p-s5) var(--p-s7) var(--p-s7); display: flex; flex-direction: column; gap: 20px; }
+.p-page--wide { max-width: var(--p-page-width-wide); }
+.p-page__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--p-s4); }
+.p-page__title { margin: var(--p-s1) 0 0; font-size: var(--p-fs-page); font-weight: var(--p-fw-bold); letter-spacing: -0.01em; }
+.p-page__subtitle { margin: 2px 0 0; font-size: var(--p-fs-label); color: var(--p-text-secondary); }
+
+/* Percorso: sostituisce TUTTI i "torna indietro" */
+.p-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--p-fs-label); color: var(--p-text-secondary); }
+.p-breadcrumb a { color: var(--p-text-secondary); text-decoration: none; }
+.p-breadcrumb a:hover { color: var(--p-primary); text-decoration: underline; }
+.p-breadcrumb [aria-current="page"] { color: var(--p-text); font-weight: var(--p-fw-medium); }
+.p-breadcrumb__sep::before { content: "›"; }
+
+/* Barra superiore dell'editor capitolo */
+.p-topbar { background: var(--p-surface); border-bottom: 1px solid var(--p-border); padding: var(--p-s4) var(--p-s7); }
+.p-topbar__inner { max-width: var(--p-page-width); margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--p-s4); align-items: center; justify-content: space-between; }
+
+/* Barra azioni in fondo (editor capitolo, modali lunghe) */
+.p-actionbar { position: sticky; bottom: 0; background: var(--p-surface); border-top: 1px solid var(--p-border); padding: 14px var(--p-s7); z-index: 5; }
+.p-actionbar__inner { max-width: var(--p-page-width); margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--p-s3); align-items: center; }
+.p-actionbar__status { font-size: var(--p-fs-label); color: var(--p-text-secondary); margin-right: auto; display: flex; align-items: center; gap: 6px; }
+
+/* Schede (tab) */
+.p-tabs { display: flex; flex-wrap: wrap; gap: var(--p-s1); border-bottom: 1px solid var(--p-border); }
+.p-tabs__tab { font: inherit; font-size: var(--p-fs-body); font-weight: var(--p-fw-medium); color: var(--p-text-secondary); background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; cursor: pointer; text-decoration: none; }
+.p-tabs__tab[aria-selected="true"], .p-tabs__tab[aria-current="page"] { color: var(--p-primary); border-bottom-color: var(--p-primary); font-weight: var(--p-fw-bold); }
+
+/* ---------- 5. TITOLI DI SEZIONE (3 livelli in tutto) ---------- */
+.p-h1 { font-size: var(--p-fs-page); font-weight: var(--p-fw-bold); margin: 0; }
+.p-h2 { font-size: var(--p-fs-section); font-weight: var(--p-fw-bold); margin: 0 0 var(--p-s1); }
+.p-h3 { font-size: var(--p-fs-body); font-weight: var(--p-fw-bold); margin: 0 0 var(--p-s1); }
+.p-section-note { font-size: var(--p-fs-label); color: var(--p-text-secondary); margin: 0 0 var(--p-s2); }
+
+/* ---------- 6. CARD ---------- */
+.p-card { background: var(--p-surface); border: 1px solid var(--p-border); border-radius: var(--p-radius-card); }
+.p-card__body { padding: 20px var(--p-s5); display: flex; flex-direction: column; gap: var(--p-s5); }
+.p-panel { background: var(--p-surface-muted); border: 1px solid var(--p-border); border-radius: var(--p-radius-card); padding: var(--p-s4); }
+
+/* ---------- 7. PULSANTI ---------- */
+.p-btn { font: inherit; font-size: var(--p-fs-body); font-weight: var(--p-fw-medium); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 var(--p-s4); border-radius: var(--p-radius); border: 1px solid var(--p-border-control); background: var(--p-surface); color: var(--p-text); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.p-btn:hover { border-color: var(--p-text-secondary); }
+.p-btn--primary { background: var(--p-primary); border-color: var(--p-primary); color: var(--p-on-primary); font-weight: var(--p-fw-bold); }
+.p-btn--primary:hover { background: var(--p-primary-hover); border-color: var(--p-primary-hover); }
+.p-btn--ghost { background: transparent; border-color: transparent; color: var(--p-primary); }
+.p-btn--ghost:hover { background: var(--p-info-bg); border-color: transparent; }
+.p-btn--danger { color: var(--p-danger-text); }
+.p-btn--danger:hover { border-color: var(--p-danger-text); background: var(--p-danger-bg); }
+.p-btn--sm { min-height: 32px; padding: 0 var(--p-s3); font-size: var(--p-fs-label); }
+.p-btn--icon { min-height: 32px; width: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--p-text-secondary); }
+.p-btn--icon:hover { background: var(--p-neutral-bg); color: var(--p-text); border-color: transparent; }
+.p-btn--icon.p-btn--danger:hover { background: var(--p-danger-bg); color: var(--p-danger-text); }
+.p-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* "Aggiungi" — due soli tipi */
+.p-add-row { /* aggiunge una voce a una lista: usare insieme a .p-btn .p-btn--sm */ color: var(--p-primary); align-self: flex-start; }
+.p-add-block { font: inherit; font-size: var(--p-fs-body); font-weight: var(--p-fw-medium); width: 100%; padding: var(--p-s4); color: var(--p-primary); background: transparent; border: 1.5px dashed var(--p-border-dashed); border-radius: var(--p-radius-card); cursor: pointer; }
+.p-add-block:hover { background: var(--p-info-bg); }
+
+/* ---------- 8. SCELTE ---------- */
+/* Selettore a pulsanti: Sì/No, Sì/No/N/A, da 2 a 4 opzioni */
+.p-seg { display: inline-flex; border: 1px solid var(--p-border-control); border-radius: var(--p-radius); overflow: hidden; background: var(--p-surface); flex: none; }
+.p-seg__opt { font: inherit; font-size: var(--p-fs-label); font-weight: var(--p-fw-medium); min-width: 52px; min-height: 34px; padding: 0 14px; border: 0; background: var(--p-surface); color: var(--p-text-secondary); cursor: pointer; }
+.p-seg__opt + .p-seg__opt { border-left: 1px solid var(--p-border-control); }
+.p-seg__opt:hover { background: var(--p-neutral-bg); color: var(--p-text); }
+.p-seg__opt[aria-pressed="true"] { background: var(--p-primary); color: var(--p-on-primary); }
+.p-seg--sm .p-seg__opt { min-height: 28px; min-width: 40px; padding: 0 10px; font-size: var(--p-fs-note); }
+
+/* Riga domanda + risposta (liste di Sì/No) */
+.p-row { display: flex; align-items: center; justify-content: space-between; gap: var(--p-s5); padding: 11px 0; border-top: 1px solid var(--p-border); font-size: var(--p-fs-body); }
+.p-row__text { flex: 1; min-width: 0; }
+.p-row__note { display: block; font-size: var(--p-fs-note); color: var(--p-text-secondary); margin-top: 2px; }
+.p-row__control { flex: none; display: flex; justify-content: flex-end; min-width: 170px; } /* allinea tutti i selettori sulla stessa colonna */
+
+/* Casella di spunta */
+.p-check { display: inline-flex; align-items: flex-start; gap: var(--p-s2); font-size: var(--p-fs-body); cursor: pointer; }
+.p-check input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--p-primary); flex: none; }
+
+/* Elenco di spunte a griglia (attrezzature, procedure) */
+.p-checklist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-s2); }
+.p-checklist__item { display: flex; align-items: flex-start; gap: var(--p-s2); padding: 10px var(--p-s3); border: 1px solid var(--p-border); border-radius: var(--p-radius); background: var(--p-surface); font-size: var(--p-fs-label); cursor: pointer; }
+.p-checklist__item:has(input:checked) { border-color: var(--p-primary); background: var(--p-info-bg); }
+.p-checklist__item input { accent-color: var(--p-primary); margin: 2px 0 0; flex: none; }
+
+/* Interruttore: SOLO impostazioni con effetto immediato */
+.p-switch { display: inline-flex; align-items: center; gap: var(--p-s2); font-size: var(--p-fs-body); cursor: pointer; }
+.p-switch input { appearance: none; width: 36px; height: 20px; border-radius: var(--p-radius-pill); background: var(--p-border-control); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+.p-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.p-switch input:checked { background: var(--p-primary); }
+.p-switch input:checked::after { left: 18px; }
+
+/* Campi */
+.p-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.p-label { font-size: var(--p-fs-label); font-weight: var(--p-fw-medium); color: var(--p-text-label); }
+.p-label__req { color: var(--p-danger-text); margin-left: 2px; } /* un solo asterisco */
+.p-input, .p-select, .p-textarea { font: inherit; font-size: var(--p-fs-body); color: var(--p-text); background: var(--p-surface); border: 1px solid var(--p-border-control); border-radius: var(--p-radius); padding: 9px var(--p-s3); width: 100%; }
+.p-input::placeholder, .p-textarea::placeholder { color: var(--p-text-secondary); opacity: .8; }
+.p-input:focus, .p-select:focus, .p-textarea:focus { outline: none; border-color: var(--p-primary); box-shadow: var(--p-focus); }
+.p-textarea { min-height: 88px; resize: vertical; line-height: 1.5; }
+.p-hint { font-size: var(--p-fs-note); color: var(--p-text-secondary); }
+.p-field--error .p-input, .p-field--error .p-select { border-color: var(--p-danger-text); }
+.p-field--error .p-hint { color: var(--p-danger-text); }
+.p-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-s4); }
+.p-fields--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ---------- 9. ETICHETTE DI STATO ---------- */
+.p-badge { display: inline-flex; align-items: center; gap: 4px; font-size: var(--p-fs-note); font-weight: var(--p-fw-bold); padding: 3px 10px; border-radius: var(--p-radius-pill); white-space: nowrap; line-height: 1.4; }
+.p-badge--success { background: var(--p-success-bg); color: var(--p-success-text); }
+.p-badge--warning { background: var(--p-warning-bg); color: var(--p-warning-text); }
+.p-badge--danger  { background: var(--p-danger-bg);  color: var(--p-danger-text); }
+.p-badge--info    { background: var(--p-info-bg);    color: var(--p-info-text); }
+.p-badge--neutral { background: var(--p-neutral-bg); color: var(--p-neutral-text); }
+.p-count { font-size: var(--p-fs-note); padding: 2px 8px; border-radius: var(--p-radius-pill); background: var(--p-neutral-bg); color: var(--p-neutral-text); } /* contatori: "3 schede", "17 campi" */
+
+/* ---------- 10. AVVISI ---------- */
+.p-alert { display: flex; gap: var(--p-s3); align-items: flex-start; padding: 14px var(--p-s4); border-radius: var(--p-radius-card); border: 1px solid; font-size: var(--p-fs-body); line-height: 1.5; }
+.p-alert__icon { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.p-alert__title { font-weight: var(--p-fw-bold); }
+.p-alert__body { flex: 1; min-width: 0; }
+.p-alert__body p { margin: 0; }
+.p-alert__body ol, .p-alert__body ul { margin: var(--p-s2) 0 0; padding-left: 20px; }
+.p-alert--info    { background: var(--p-info-bg);    border-color: var(--p-info-border);    color: var(--p-info-text); }
+.p-alert--success { background: var(--p-success-bg); border-color: var(--p-success-border); color: var(--p-success-text); }
+.p-alert--warning { background: var(--p-warning-bg); border-color: var(--p-warning-border); color: var(--p-warning-text); }
+.p-alert--danger  { background: var(--p-danger-bg);  border-color: var(--p-danger-border);  color: var(--p-danger-text); }
+
+/* ---------- 11. INTESTAZIONE GRUPPO (gruppi omogenei, aree, locali, fasi) ---------- */
+.p-group { background: var(--p-surface); border: 1px solid var(--p-border); border-radius: var(--p-radius-card); overflow: hidden; }
+.p-group__head { width: 100%; font: inherit; display: flex; align-items: center; gap: var(--p-s3); padding: var(--p-s3) var(--p-s4); background: var(--p-group-header); color: #fff; border: 0; text-align: left; cursor: pointer; }
+.p-group__num { width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--p-group-header); font-size: var(--p-fs-note); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.p-group__title { font-size: 15px; font-weight: var(--p-fw-bold); }
+.p-group__count { margin-left: auto; font-size: var(--p-fs-note); padding: 3px 10px; border-radius: var(--p-radius-pill); background: rgba(255,255,255,0.16); white-space: nowrap; }
+.p-group__chevron { transition: transform .15s; flex: none; }
+.p-group__head[aria-expanded="false"] .p-group__chevron { transform: rotate(-90deg); }
+.p-group__actions { display: flex; gap: var(--p-s1); }
+.p-group__actions .p-btn--icon { color: #fff; }
+.p-group__actions .p-btn--icon:hover { background: rgba(255,255,255,0.16); color: #fff; }
+.p-group__body { padding: 20px var(--p-s5); display: flex; flex-direction: column; gap: var(--p-s5); }
+.p-group__head[aria-expanded="false"] + .p-group__body { display: none; }
+
+/* ---------- 12. TABELLE ---------- */
+.p-table-wrap { overflow-x: auto; border: 1px solid var(--p-border); border-radius: var(--p-radius-card); background: var(--p-surface); }
+.p-table { width: 100%; border-collapse: collapse; font-size: var(--p-fs-label); }
+.p-table th { text-align: left; font-weight: var(--p-fw-bold); color: var(--p-text-label); background: var(--p-surface-muted); padding: 10px var(--p-s3); border-bottom: 1px solid var(--p-border); white-space: nowrap; }
+.p-table td { padding: var(--p-s2) var(--p-s3); border-bottom: 1px solid var(--p-border); vertical-align: middle; }
+.p-table tr:last-child td { border-bottom: 0; }
+.p-table td.p-num, .p-table th.p-num { text-align: center; width: 1%; white-space: nowrap; }
+
+/* Matrice di rischio: scelta P e D + risultato R */
+.p-pd { display: inline-flex; align-items: center; gap: var(--p-s1); font-size: var(--p-fs-note); color: var(--p-text-secondary); }
+.p-pd__label { font-weight: var(--p-fw-bold); margin: 0 2px 0 6px; }
+.p-pd__opt { font: inherit; font-size: var(--p-fs-note); width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--p-border-control); background: var(--p-surface); color: var(--p-text-secondary); cursor: pointer; }
+.p-pd__opt[aria-pressed="true"] { background: var(--p-primary); border-color: var(--p-primary); color: var(--p-on-primary); font-weight: var(--p-fw-bold); }
+/* Il colore di R segue la classificazione GIÀ calcolata dal software (basso/medio/alto). Non inventare soglie. */
+.p-risk { display: inline-flex; min-width: 32px; height: 26px; align-items: center; justify-content: center; border-radius: 6px; font-weight: var(--p-fw-bold); font-size: var(--p-fs-label); }
+.p-risk--none   { color: var(--p-text-secondary); }
+.p-risk--low    { background: var(--p-success-bg); color: var(--p-success-text); }
+.p-risk--medium { background: var(--p-warning-bg); color: var(--p-warning-text); }
+.p-risk--high   { background: var(--p-danger-bg);  color: var(--p-danger-text); }
+
+/* ---------- 13. STATO VUOTO / SEZIONE NON DISPONIBILE ---------- */
+.p-empty { border: 1.5px dashed var(--p-border-dashed); border-radius: var(--p-radius-card); padding: var(--p-s6) var(--p-s5); text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--p-s2); background: transparent; }
+.p-empty__icon { width: 44px; height: 44px; border-radius: var(--p-radius-card); background: var(--p-neutral-bg); color: var(--p-neutral-text); display: flex; align-items: center; justify-content: center; }
+.p-empty__title { font-size: 15px; font-weight: var(--p-fw-bold); margin: var(--p-s1) 0 0; }
+.p-empty__text { font-size: var(--p-fs-label); color: var(--p-text-secondary); max-width: 520px; margin: 0; }
+
+/* ---------- 14. MODALE ---------- */
+.p-modal-backdrop { position: fixed; inset: 0; background: rgba(11, 17, 24, 0.5); display: flex; align-items: center; justify-content: center; padding: var(--p-s5); z-index: 50; }
+.p-modal { background: var(--p-surface); border-radius: var(--p-radius-card); width: min(760px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden; }
+.p-modal__head { display: flex; align-items: center; gap: var(--p-s3); padding: var(--p-s4) 20px; border-bottom: 1px solid var(--p-border); }
+.p-modal__title { font-size: var(--p-fs-section); font-weight: var(--p-fw-bold); margin: 0; flex: 1; }
+.p-modal__body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--p-s4); }
+.p-modal__foot { display: flex; justify-content: flex-end; gap: var(--p-s3); padding: 14px 20px; border-top: 1px solid var(--p-border); }
+
+/* ---------- 15. VARIE ---------- */
+.p-stack { display: flex; flex-direction: column; gap: var(--p-s4); }
+.p-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-s2) var(--p-s3); }
+.p-divider { border: 0; border-top: 1px solid var(--p-border); margin: 0; }
+.p-muted { color: var(--p-text-secondary); }
+.p-mono { font-family: var(--p-font-mono); }
+.p-progress { height: 6px; border-radius: var(--p-radius-pill); background: var(--p-neutral-bg); overflow: hidden; }
+.p-progress__bar { height: 100%; background: var(--p-primary); border-radius: inherit; }
+
+@media (max-width: 900px) {
+  .p-checklist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-fields, .p-fields--3 { grid-template-columns: minmax(0, 1fr); }
+}

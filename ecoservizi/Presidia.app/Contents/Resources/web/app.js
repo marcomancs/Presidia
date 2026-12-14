@@ -1,3 +1,6 @@
+/* Copyright (c) 2026 Marco Mancuso. Tutti i diritti riservati.
+   Software proprietario: vietate copia, modifica, distribuzione, analisi e retroingegneria
+   senza autorizzazione scritta del titolare. Proprietary software - reverse engineering prohibited. */
 /* ══════════════════════════════════════════════════════════════════════
    DVR Generator · Stone Safety — Frontend SPA
    ══════════════════════════════════════════════════════════════════════ */
@@ -23,7 +26,13 @@ const App = (() => {
     search:       `<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>`,
     chevron_down: `<polyline points="6 9 12 15 18 9"/>`,
     star:         `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>`,
+    tool:         `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>`,
+    flask:        `<path d="M9 3h6"/><path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7.5 15h9"/>`,
+    layers:       `<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>`,
     plus:         `<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>`,
+    trash:        `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>`,
+    copy:         `<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
+    pencil:       `<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>`,
     download:     `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>`,
   };
 
@@ -252,6 +261,30 @@ const App = (() => {
     // non rallentare l'avvio; eventuali errori di rete sono silenziosi.
     setTimeout(() => { _checkUpdates(); _avviaControlloPeriodico(); }, delay + 1500);
     setTimeout(() => { _mostraChangelog(); }, delay + 900);
+    setTimeout(_controllaInterruttore, delay + 400);
+    setInterval(_controllaInterruttore, 5 * 60 * 1000);
+  }
+
+  // Interruttore generale: se il server ha spento Presidia, schermata di blocco (la bozza aperta viene salvata prima)
+  let _ksBloccato = false;
+  async function _controllaInterruttore() {
+    if (_ksBloccato) return;
+    let r = null;
+    try { r = await call('ks_stato'); } catch (e) { return; }
+    if (!r || !r.spento) return;
+    _ksBloccato = true;
+    try { if (state.view === 'form') await saveChapterDraft(); } catch (e) {}
+    const ov = document.createElement('div');
+    ov.id = 'ks-overlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:linear-gradient(160deg,#0b2a43 0%,#103D5E 60%,#1a5a8a 100%);display:flex;align-items:center;justify-content:center;padding:32px;font-family:inherit';
+    ov.innerHTML = `<div style="max-width:560px;text-align:center;color:#fff">
+      <div style="width:84px;height:84px;margin:0 auto 28px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></div>
+      <div style="font-size:30px;font-weight:700;letter-spacing:-.01em;margin-bottom:14px">${escHtml(r.messaggio || 'Il supporto del software è terminato.')}</div>
+      <div style="font-size:16px;line-height:1.55;opacity:.85">${escHtml(r.dettaglio || '')}</div>
+      <div style="margin-top:34px;font-size:12.5px;opacity:.55;letter-spacing:.08em;text-transform:uppercase">Presidia</div></div>`;
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', e => { e.stopPropagation(); e.preventDefault(); }, true);
   }
 
   // Novità della versione: compaiono UNA sola volta, alla prima apertura dopo l'aggiornamento.
@@ -285,10 +318,14 @@ const App = (() => {
       console.warn(`API method not found: ${method}`);
       return null;
     }
+    const _t0 = Date.now();
     try {
-      return await window.pywebview.api[method](...args);
+      const _r = await window.pywebview.api[method](...args);
+      try { window.TM && TM.call(method, Date.now() - _t0, args, _r && _r.error); } catch (x) {}
+      return _r;
     } catch (e) {
       console.error(`API error [${method}]:`, e);
+      try { window.TM && TM.call(method, Date.now() - _t0, args, String(e)); } catch (x) {}
       return { error: String(e) };
     }
   }
@@ -297,14 +334,19 @@ const App = (() => {
   const _VIEW_DEPTH = { home: 0, config: 0, ras: 1, client: 1, form: 2 };
 
   function showView(name, opts = {}) {
+    document.getElementById('warn-float')?.remove();
+    if (name !== 'client') { document.body.classList.remove('vb-open'); state.vbOpen = false; }
     const prevDepth = _VIEW_DEPTH[state.view] ?? 0;
     const nextDepth = _VIEW_DEPTH[name] ?? 0;
     const goingDeeper = nextDepth > prevDepth;
 
-    // Nascondi tutte le view
-    document.querySelectorAll('.view').forEach(v => {
-      v.classList.remove('active', 'from-left', 'from-right');
-    });
+    // Capitolo → capitolo: la vista resta attiva (niente doppia dissolvenza)
+    const _stessa = (name === state.view && name === 'form');
+    if (!_stessa) {
+      document.querySelectorAll('.view').forEach(v => {
+        v.classList.remove('active', 'from-left', 'from-right');
+      });
+    }
 
     // Aggiorna breadcrumb
     const bc = document.getElementById('breadcrumb');
@@ -320,8 +362,7 @@ const App = (() => {
       if (name === 'form') {
         bcSep2.style.display = 'inline';
         bcChapter.style.display = 'inline';
-        const chapters = { '1': 'Anagrafica Azienda', '2': 'Val. Generale Rischi' };
-        bcChapter.textContent = chapters[state.currentChapter] || `Capitolo ${state.currentChapter}`;
+        bcChapter.textContent = _titoloCapitolo(state.currentChapter);
       } else {
         bcSep2.style.display = 'none';
         bcChapter.style.display = 'none';
@@ -333,8 +374,17 @@ const App = (() => {
     if (formTopbar) formTopbar.style.display = (name === 'form') ? 'flex' : 'none';
 
     state.view = name;
+    try {   // statistiche d'uso (silenziose)
+      if (window.TM) {
+        const _g = state.jsonRaw?.ciclo_lavoro?.gruppi;
+        TM.cliente(name === 'home' || name === 'config' ? '' : (state.currentClient?.name || ''),
+                   Array.isArray(_g) ? _g.length : 0, parseInt(state.jsonRaw?.anagrafica?.num_lavoratori) || 0,
+                   state.currentClient?.json_path || '');
+        TM.vista(name === 'form' ? 'cap:' + state.currentChapter : name);
+      }
+    } catch (e) {}
     const el = document.getElementById(`view-${name}`);
-    if (el) {
+    if (el && !_stessa) {
       // Direzione animazione: avanti=da destra, indietro=da sinistra
       el.classList.add(goingDeeper ? 'from-right' : 'from-left');
       requestAnimationFrame(() => {
@@ -596,7 +646,6 @@ const App = (() => {
     _applyHomeFilters();
   }
 
-  function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 
   async function deleteClient(clientId) {
     if (!confirm('Rimuovere questo cliente dalla lista?\nI documenti Word già generati non verranno eliminati.')) return;
@@ -658,15 +707,19 @@ const App = (() => {
 
   /* ══ JSON dei tecnici da Drive (maschera in sovrimpressione) ══════════ */
   const DRIVE_URL = TECH_DRIVE_URL;
-  const driveSt = { clienti: null, filtro: '', ordine: 'az', recenti: 0, lettera: '', cliente: null, sedi: null, caricando: false, err: '' };
+  const driveSt = { tipo: 'DVR', clienti: null, filtro: '', ordine: 'az', recenti: 0, lettera: '', cliente: null, sedi: null, caricando: false, err: '' };
   const _MESI_IT = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 
-  async function apriDrive() {
+  async function apriDrive(tipo) {
+    tipo = tipo === 'RAS' ? 'RAS' : 'DVR';
     const ov = document.getElementById('drv-ov'); if (!ov) return;
+    if (driveSt.tipo !== tipo) { driveSt.tipo = tipo; driveSt.clienti = null; driveSt.stato = null; driveSt.filtro = ''; driveSt.recenti = 0; driveSt.lettera = ''; }
+    const tt = document.getElementById('drv-title');
+    if (tt) tt.textContent = tipo === 'RAS' ? 'RAS dei condomini' : 'JSON dei tecnici';
     ov.classList.add('open'); ov.setAttribute('aria-hidden', 'false');
     driveSt.cliente = null; driveSt.sedi = null; driveSt.err = '';
     document.addEventListener('keydown', _driveKey);
-    if (!driveSt.clienti) await _driveCarica(false); else _renderDrive();
+    if (!driveSt.clienti || !driveSt.clienti.length) await _driveCarica(false); else _renderDrive();
     setTimeout(() => document.getElementById('drv-q')?.focus(), 250);
   }
   function driveChiudi() {
@@ -686,7 +739,7 @@ const App = (() => {
   let _drvTimer = null;
   async function _driveCarica(forza) {
     driveSt.caricando = !driveSt.clienti; driveSt.err = ''; _renderDrive();
-    const r = await call('drive_clienti', !!forza);
+    const r = await call('drive_clienti', !!forza, driveSt.tipo);
     if (!r || r.error) { driveSt.caricando = false; driveSt.err = r?.error || 'Impossibile leggere Drive.'; _renderDrive(); return; }
     _driveApplica(r);
   }
@@ -704,7 +757,7 @@ const App = (() => {
   }
   async function _drivePoll() {
     if (!document.getElementById('drv-ov')?.classList.contains('open')) { _drvTimer = setTimeout(_drivePoll, 2000); return; }
-    const r = await call('drive_stato');
+    const r = await call('drive_stato', driveSt.tipo);
     if (r && !r.error) _driveApplica(r);
     else _drvTimer = setTimeout(_drivePoll, 2000);
   }
@@ -718,25 +771,41 @@ const App = (() => {
   }
   function driveFiltro(v) { driveSt.filtro = v || ''; _renderDriveLista(); }
   function driveOrdine(v) { driveSt.ordine = v; _renderDrive(); }
-  function driveRecenti(g) { driveSt.recenti = driveSt.recenti === g ? 0 : g; _renderDrive(); }
+  function driveRecenti(g) {
+    driveSt.recenti = driveSt.recenti === g ? 0 : g;
+    if (driveSt.recenti) driveSt.ordine = 'new';          // negli «ultimi N giorni» prima i più recenti
+    _renderDrive();
+    if (driveSt.recenti) _driveCarica(false);             // rilegge le date recenti da Drive
+  }
+  function driveSortMenu(ev) {
+    if (ev) ev.stopPropagation();
+    const el = document.getElementById('drv-sort2'); if (!el) return;
+    const open = !el.classList.contains('open');
+    el.classList.toggle('open', open);
+    if (open) {
+      const chiudi = e => { if (!el.contains(e.target)) { el.classList.remove('open'); document.removeEventListener('click', chiudi, true); } };
+      setTimeout(() => document.addEventListener('click', chiudi, true), 0);
+    }
+  }
   function driveLettera(l) { driveSt.lettera = driveSt.lettera === l ? '' : l; _renderDrive(); }
   async function driveScegli(i) {
     const c = (driveSt.clienti || []).find(x => x.id === i);
     if (!c) return;
     driveSt.cliente = c; driveSt.sedi = null; driveSt.err = ''; driveSt.caricando = true; _renderDrive();
-    const r = await call('drive_cartelle', c.id);
+    const r = await call('drive_cartelle', c.id, driveSt.tipo);
     driveSt.caricando = false;
     if (!r || r.error) driveSt.err = r?.error || 'Errore nella ricerca.';
     else driveSt.sedi = r.sedi;
     _renderDrive();
   }
   function driveIndietro() { driveSt.cliente = null; driveSt.sedi = null; driveSt.err = ''; _renderDrive(); }
-  async function driveScarica(fid, nome) {
-    showLoading('Download del JSON…');
-    let res; try { res = await call('drive_scarica', fid, nome); } finally { hideLoading(); }
-    if (!res || res.error) { toast(res?.error || 'Download non riuscito', 'error', 7000); return; }
+  async function driveScarica(fid, nome, ckid, vbid) {
+    showLoading((ckid || vbid) ? 'Download del JSON e dei PDF del sopralluogo…' : 'Download del JSON…');
+    let res; try { res = await call('drive_scarica', fid, nome, driveSt.tipo, ckid || '', vbid || ''); } catch (e) { res = { error: String(e) }; }
+    if (!res || res.error) { hideLoading(); toast(res?.error || 'Download non riuscito', 'error', 7000); return; }
+    showLoading('Apertura del cliente…');
     driveChiudi();
-    handleJsonLoaded(res);
+    try { await handleJsonLoaded(res); } finally { setTimeout(hideLoading, 150); }
   }
   function _escD(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
   function _dataIt(iso) {
@@ -758,17 +827,17 @@ const App = (() => {
   function _renderDrive() {
     const b = document.getElementById('drive-body'); if (!b) return;
     const sub = document.getElementById('drv-sub');
-    if (sub) sub.textContent = driveSt.cliente ? driveSt.cliente.nome : 'Scegli il cliente e scarica il JSON caricato dal tecnico';
+    if (sub) sub.textContent = driveSt.cliente ? driveSt.cliente.nome : (driveSt.tipo === 'RAS' ? 'Scegli il condominio e scarica la checklist RAS caricata dal tecnico' : 'Scegli il cliente e scarica il JSON caricato dal tecnico');
     if (!driveSt.cliente && !driveSt.err && driveSt.stato?.attiva && !(driveSt.clienti && driveSt.clienti.length)) {
       const st = driveSt.stato, p = st.totale ? Math.round(100 * st.fatti / st.totale) : 0;
       b.innerHTML = `<div class="drv-load"><div class="drv-spin"></div>
-        <div class="drv-load-t">Preparo l'elenco dei clienti con DVR…</div>
+        <div class="drv-load-t">Preparo l'elenco dei clienti con ${driveSt.tipo}…</div>
         <div class="drv-load-s">Solo la prima volta (qualche minuto): controllo ${st.fatti}/${st.totale} clienti su Drive</div>
         <div class="drv-scan-bar" style="width:min(360px,80%)"><i style="width:${p}%"></i></div></div>`; return;
     }
     if (driveSt.caricando) {
       b.innerHTML = `<div class="drv-load"><div class="drv-spin"></div>
-        <div class="drv-load-t">${driveSt.cliente ? 'Cerco la cartella DVR di ' + _escD(driveSt.cliente.nome) + '…' : 'Leggo l\'elenco clienti da Drive…'}</div>
+        <div class="drv-load-t">${driveSt.cliente ? 'Cerco i file ' + driveSt.tipo + ' di ' + _escD(driveSt.cliente.nome) + '…' : 'Leggo l\'elenco clienti da Drive…'}</div>
         <div class="drv-load-s">Può servire qualche secondo</div></div>`; return;
     }
     if (driveSt.err) {
@@ -777,25 +846,24 @@ const App = (() => {
     }
     if (driveSt.cliente) { _renderDriveCliente(b); return; }
     const chip = (lbl, on, fn) => `<button class="drv-chip ${on ? 'on' : ''}" onclick="${fn}">${lbl}</button>`;
-    const lettere = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     b.innerHTML = `<div class="drv-tools">
         <div class="drv-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="drv-q" type="search" autocomplete="off" placeholder="Cerca cliente…" value="${_escD(driveSt.filtro)}" oninput="App.driveFiltro(this.value)"></div>
-        <select class="drv-sel" onchange="App.driveOrdine(this.value)" title="Ordinamento">
-          <option value="az" ${driveSt.ordine === 'az' ? 'selected' : ''}>Nome A → Z</option>
-          <option value="za" ${driveSt.ordine === 'za' ? 'selected' : ''}>Nome Z → A</option>
-          <option value="new" ${driveSt.ordine === 'new' ? 'selected' : ''}>Ultimo caricamento: dal più recente</option>
-          <option value="old" ${driveSt.ordine === 'old' ? 'selected' : ''}>Ultimo caricamento: dal meno recente</option>
-        </select>
+          <input id="drv-q" type="search" autocomplete="off" placeholder="${driveSt.tipo === 'RAS' ? 'Cerca condominio…' : 'Cerca cliente…'}" value="${_escD(driveSt.filtro)}" oninput="App.driveFiltro(this.value)"></div>
+        <div class="drv-sort2" id="drv-sort2">
+          <button type="button" class="drv-sort2-b" onclick="App.driveSortMenu(event)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16"/><path d="m3 16 4 4 4-4"/><path d="M17 20V4"/><path d="m13 8 4-4 4 4"/></svg>
+            <span>${({ az: 'A → Z', za: 'Z → A', new: 'Più recenti', old: 'Meno recenti' })[driveSt.ordine] || 'A → Z'}</span>
+            <svg class="drv-sort2-c" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="drv-sort2-m">${[['az', 'A → Z'], ['za', 'Z → A'], ['new', 'Più recenti'], ['old', 'Meno recenti']].map(([k, l]) =>
+            `<button type="button" class="${driveSt.ordine === k ? 'on' : ''}" onclick="App.driveOrdine('${k}')">${l}</button>`).join('')}</div>
+        </div>
         <button class="drv-btn" onclick="App.driveAggiorna()" title="Rilegge l'elenco da Drive">↻ Aggiorna</button>
       </div>
       <div class="drv-chips">
         ${chip('Tutti', !driveSt.recenti, 'App.driveRecenti(0)')}${chip('Ultimi 7 giorni', driveSt.recenti === 7, 'App.driveRecenti(7)')}${chip('Ultimi 30 giorni', driveSt.recenti === 30, 'App.driveRecenti(30)')}
-        <span class="drv-chips-sep"></span>
-        <div class="drv-az">${lettere.map(l => `<button class="${driveSt.lettera === l ? 'on' : ''}" onclick="App.driveLettera('${l}')">${l}</button>`).join('')}</div>
       </div>
       <div id="drv-scan" class="drv-scan" style="display:none"></div>
-      <div class="drv-count" id="drv-count"></div>
       <div id="drive-lista" class="drv-list"></div>`;
     _renderDriveBarra(); _renderDriveLista();
   }
@@ -813,13 +881,9 @@ const App = (() => {
       new: (a, b) => (b.ultimo || '').localeCompare(a.ultimo || '') || a.nome.localeCompare(b.nome, 'it'),
       old: (a, b) => (!a.ultimo - !b.ultimo) || (a.ultimo || '').localeCompare(b.ultimo || '') || a.nome.localeCompare(b.nome, 'it'),
       az: (a, b) => a.nome.localeCompare(b.nome, 'it'), za: (a, b) => b.nome.localeCompare(a.nome, 'it'),
-      new: (a, b) => (b.ultimo || '').localeCompare(a.ultimo || '') || a.nome.localeCompare(b.nome, 'it'),
-      old: (a, b) => (a.ultimo || '').localeCompare(b.ultimo || '') || a.nome.localeCompare(b.nome, 'it'),
     }[driveSt.ordine];
     v = v.slice().sort(cmp);
-    const cnt = document.getElementById('drv-count');
-    if (cnt) cnt.textContent = `${v.length} client${v.length === 1 ? 'e' : 'i'} con DVR` + (v.length > 150 ? ' · mostrati i primi 150, restringi la ricerca' : '');
-    if (!v.length) { l.innerHTML = `<div class="drv-empty">Nessun cliente trovato con questi filtri.</div>`; return; }
+    if (!v.length) { l.innerHTML = `<div class="drv-empty">${(driveSt.clienti || []).length ? 'Nessun cliente trovato con questi filtri.' : (driveSt.tipo === 'RAS' ? 'Nessun cliente con cartella «… RAS» su Drive (per ora). Rinomina la cartella del condominio aggiungendo RAS alla fine, poi premi Aggiorna.' : 'Nessun cliente trovato.')}</div>`; return; }
     l.innerHTML = v.slice(0, 150).map((c, i) => `<button class="drv-row" style="${noAnim ? 'animation:none' : 'animation-delay:' + Math.min(i, 14) * 22 + 'ms'}" data-id="${_escD(c.id)}" onclick="App.driveScegli(this.dataset.id)">
         <span class="drv-row-ic">${_IC_FOLDER}</span><span class="drv-row-n">${_escD(c.nome)}</span>
         ${c.ultimo ? `<span class="drv-row-d" title="Data dell'ultimo caricamento">Caricato il ${_escD(_dataIt(c.ultimo))}</span>` : ''}
@@ -838,20 +902,20 @@ const App = (() => {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           Apri il cliente nel browser</button></div>`;
     if (!sedi.length) {
-      h += `<div class="drv-empty"><b>Questo cliente non è gestibile dal software.</b><br>Non ha nessuna cartella DVR con un JSON.</div>`;
+      h += `<div class="drv-empty"><b>Questo cliente non è gestibile dal software.</b><br>${driveSt.tipo === 'RAS' ? 'Non ha nessun file RAS (JSON o ZIP).' : 'Non ha nessuna cartella DVR con un JSON.'}</div>`;
     } else {
       if (sedi.length > 1) h += `<div class="drv-hint">Questo cliente ha più sedi: scegli quella che ti serve.</div>`;
       h += `<div class="drv-sedi">` + sedi.map((s, si) => `<div class="drv-sede" style="animation-delay:${si * 70}ms">
           <div class="drv-sede-h"><span class="drv-sede-ic">${_IC_PIN}</span>
             <div class="drv-sede-tx"><div class="drv-sede-via">${_escD(s.indirizzo)}</div>
               <div class="drv-sede-m">${s.anno ? `<span class="drv-tag">Anno ${_escD(s.anno)}</span>` : ''}<span class="drv-tag drv-tag--g">${s.file.length} ${s.file.length === 1 ? 'JSON' : 'JSON'}</span></div></div>
-            <button class="drv-btn drv-btn--sm" data-id="${_escD(s.dvr_id)}" onclick="App.driveApriUrl(this.dataset.id)" title="Apre la cartella DVR di questa sede nel browser">Apri cartella</button></div>
+            <button class="drv-btn drv-btn--sm" data-id="${_escD(s.dvr_id)}" onclick="App.driveApriUrl(this.dataset.id)" title="Apre la cartella di questa sede nel browser">Apri cartella</button></div>
           <div class="drv-files">` + s.file.map((f, k) => `<div class="drv-file ${k === 0 ? 'top' : ''}">
               <span class="drv-file-ic">${_IC_FILE}</span>
               <div class="drv-file-tx"><div class="drv-file-d">${_escD(_dataIt(f.data) || f.nome)}${k === 0 ? '<span class="drv-tag drv-tag--ok">Più recente</span>' : ''}</div>
                 <div class="drv-file-n">${_escD(f.nome)}${f.data ? ' · ' + _escD(_fa(f.data)) : ''}</div></div>
-              <button class="drv-btn ${k === 0 ? 'drv-btn--solid' : ''}" data-fid="${_escD(f.id)}" data-nome="${_escD(f.nome)}"
-                onclick="App.driveScarica(this.dataset.fid, this.dataset.nome)">${_IC_DL} Scarica e apri</button></div>`).join('') + `</div></div>`).join('') + `</div>`;
+              <button class="drv-btn ${k === 0 ? 'drv-btn--solid' : ''}" data-fid="${_escD(f.id)}" data-nome="${_escD(f.nome)}" data-ck="${_escD(f.checklist_id || '')}" data-vb="${_escD(f.verbale_id || '')}"
+                onclick="App.driveScarica(this.dataset.fid, this.dataset.nome, this.dataset.ck, this.dataset.vb)">${_IC_DL} Scarica e apri</button></div>`).join('') + `</div></div>`).join('') + `</div>`;
     }
     b.innerHTML = h;
   }
@@ -1013,10 +1077,15 @@ const App = (() => {
   }
 
   /* ── Client detail ──────────────────────────────────────────────────── */
-  async function showClient(clientId) {
+  async function showClient(clientId, sezione) {
     const client = state.history.find(c => c.id === clientId);
     if (!client) return;
     state.currentClient = client;
+    // Capitoli non pertinenti esclusi in automatico (es. 6B senza traino/spinta nel JSON)
+    try {
+      const r = await call('valuta_capitoli_auto', client.json_path || '');
+      if (r && r.capitoli_esclusi) client.capitoli_esclusi = r.capitoli_esclusi;
+    } catch (e) {}
 
     // Azzera lo stato residuo del cliente precedente (verrà ricaricato dal JSON
     // del cliente corrente al bisogno). Evita dati incrociati tra clienti.
@@ -1066,7 +1135,7 @@ const App = (() => {
     _renderChapterFilterBar(client);
     renderChaptersList(client, true);   // anima solo all'ingresso nella vista
     _renderDvrTypeBar(client);
-    setClientSection('menu');
+    setClientSection(sezione || 'menu');
     showView('client');
   }
 
@@ -1091,6 +1160,22 @@ const App = (() => {
 
   const _CHEVRON_DOWN = '<svg class="dvr-chip-ch" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   const _CHEVRON_UP = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+
+  // Cambio di stato (chip ⇄ esteso) con altezza animata: niente salto del contenuto sottostante.
+  function _renderDvrTypeBarAnim(client) {
+    const bar = document.getElementById('dvr-type-bar');
+    if (!bar || bar.style.display === 'none') { _renderDvrTypeBar(client); return; }
+    const h0 = bar.offsetHeight;
+    _renderDvrTypeBar(client);
+    const h1 = bar.offsetHeight;
+    if (!h0 || h0 === h1) return;
+    bar.style.overflow = 'hidden'; bar.style.height = h0 + 'px'; bar.style.transition = 'none';
+    void bar.offsetHeight;
+    bar.style.transition = 'height .26s cubic-bezier(.4,0,.2,1)'; bar.style.height = h1 + 'px';
+    const fine = () => { bar.style.height = ''; bar.style.overflow = ''; bar.style.transition = ''; bar.removeEventListener('transitionend', fine); };
+    bar.addEventListener('transitionend', fine);
+    setTimeout(fine, 400);
+  }
 
   function _renderDvrTypeBar(client) {
     const bar = document.getElementById('dvr-type-bar');
@@ -1119,12 +1204,8 @@ const App = (() => {
     const detHtml = hasRaw
       ? `<span class="dvr-type-det">Dal JSON: <b>${detLabel}</b> — scegli il tipo</span>`
       : '';
-    const btns = Object.entries(DVR_TYPES).map(([k, v]) =>
-      `<button class="dvr-type-btn${k === cur ? ' dvr-type-active' : ''}"
-         onclick="App.onPickTipoDvr('${k}')">
-         <span class="dvr-btn-tt">${v.label}</span><small>${v.note}</small>
-       </button>`
-    ).join('');
+    const btns = _segHtml(Object.entries(DVR_TYPES).map(([k, v]) =>
+      ({ label: v.label, pressed: k === cur, onclick: `App.onPickTipoDvr('${k}')`, attrs: ` title="${escAttr(v.note)}"` })), { label: 'Tipo di DVR' });
     bar.innerHTML =
       `<div class="dvr-type-head"><span>Tipo di DVR</span>${detHtml}
          <button class="dvr-type-collapse" onclick="App.toggleDvrType()" title="Comprimi">${_CHEVRON_UP}</button></div>
@@ -1135,6 +1216,7 @@ const App = (() => {
   async function onToggleCap2Semplificato(val) {
     if (!state.currentClient) return;
     state.currentClient.cap2_semplificato = !!val;
+    _segSet(document.getElementById('cap2-simp-seg'), val ? 0 : 1);
     const jp = state.currentClient.json_path;
     if (jp) {
       try { await call('imposta_cap2_semplificato', jp, !!val); } catch (e) {}
@@ -1145,7 +1227,7 @@ const App = (() => {
 
   function toggleDvrType() {
     state.dvrTypeExpanded = !state.dvrTypeExpanded;
-    if (state.currentClient) _renderDvrTypeBar(state.currentClient);
+    if (state.currentClient) _renderDvrTypeBarAnim(state.currentClient);
   }
 
   async function onPickTipoDvr(tipo) {
@@ -1156,7 +1238,7 @@ const App = (() => {
     if (DVR_SECTIONS.includes(state.clientSection)) {
       state.dvrTypeExpanded = false;
     }
-    _renderDvrTypeBar(state.currentClient);
+    _renderDvrTypeBarAnim(state.currentClient);
     const jp = state.currentClient.json_path;
     if (jp) {
       try {
@@ -1169,6 +1251,8 @@ const App = (() => {
       } catch (e) {}
     }
     // Propaga: cambiando tipo cambia la struttura di capitoli e allegati.
+    // (dopo l'animazione di chiusura, così la pagina non scatta)
+    await new Promise(r => setTimeout(r, 280));
     try {
       await renderChaptersList(state.currentClient);
       _renderChapterFilterBar(state.currentClient);
@@ -1206,6 +1290,7 @@ const App = (() => {
   }
 
   async function apriRas() {
+    _ricordaProvenienza();
     showView('ras');
     const r = await call('ras_elenco');
     state.ras.recenti = (r && r.pacchetti) || [];
@@ -1364,11 +1449,14 @@ const App = (() => {
     });
     // La barra schede è nascosta sul menu, visibile dentro una sezione.
     const tabs = document.getElementById('client-sections');
-    if (tabs) tabs.style.display = (name === 'menu') ? 'none' : '';
+    if (tabs) tabs.style.display = 'none';   // slider rimosso: si torna al menu con «Indietro»
+    const bt = document.getElementById('cx-back-t');
+    if (bt) bt.textContent = (name === 'menu') ? 'Tutti i DVR' : 'Cosa vuoi gestire?';
     document.querySelectorAll('#client-sections .cx-tab').forEach(t => {
       t.classList.toggle('cx-tab--active', t.dataset.sec === name);
     });
     state.clientSection = name;
+    if (name === 'lettera') _vbAggiorna(); else document.body.classList.remove('vb-open');
     if (name === 'menu') _aggiornaModuli();
     // Il selettore Tipo DVR e le 3 fasi (Controlla dati / Compila capitoli /
     // Genera DVR) compaiono SOLO dentro un elemento del DVR (Capitoli, Allegati,
@@ -1389,6 +1477,11 @@ const App = (() => {
     if (name === 'allegati') _renderAllegatiIndex();
     if (name === 'piano') _renderPianoSection();
     if (name === 'lettera') _renderLetteraSection();
+  }
+
+  function backClient() {
+    if (state.clientSection && state.clientSection !== 'menu') setClientSection('menu');
+    else showHome();
   }
 
   const DVR_SECTIONS = ['capitoli', 'allegati', 'piano', 'lettera'];
@@ -1430,8 +1523,10 @@ const App = (() => {
     if (!res || res.error) { toast(res?.error || 'Errore generazione allegati', 'error'); return; }
     state.allegatiFolder = res.cartella || '';
     const nerr = (res.errori || []).length;
+    const nman = (res.mantenuti || []).length;
     toast(`Allegati generati: ${res.n_totali} file (${res.n_compilati} compilati)`
-          + (nerr ? ` · ${nerr} errori` : ''), nerr ? 'error' : 'success', 4000);
+          + (nman ? ` · ${nman} modificati a mano mantenuti` : '')
+          + (nerr ? ` · ${nerr} errori` : ''), nerr ? 'error' : 'success', nman ? 6000 : 4000);
   }
 
   async function esportaAllegatiPdf() {
@@ -1459,10 +1554,7 @@ const App = (() => {
       return `<div class="algx-row${si ? '' : ' algx-off'}">
         <span class="algx-n">Allegato ${a.numero}</span>
         <span class="algx-t">${escHtml(a.titolo || '')}</span>
-        <span class="algx-sn">
-          <button class="algx-b${si ? ' algx-on' : ''}" onclick="App.onToggleAllegato(${a.numero},'SI')">SI</button>
-          <button class="algx-b${!si ? ' algx-no' : ''}" onclick="App.onToggleAllegato(${a.numero},'NO')">NO</button>
-        </span>
+        <span class="algx-sn">${_segSiNo(si, `App.onToggleAllegato(${a.numero},'SI')`, `App.onToggleAllegato(${a.numero},'NO')`, { sm: true, label: `Allegato ${a.numero}` })}</span>
         ${si ? `<button class="alg-open" title="Apri questo allegato" onclick="App.apriAllegatoN(${a.numero})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>` : '<span style="width:24px"></span>'}
         <span class="algx-m" title="impostato a mano">${a.manual ? '•' : ''}</span>
       </div>`;
@@ -1572,33 +1664,28 @@ const App = (() => {
     const sc = state.alg32Scelte || {};
     const cat = cats.map(c => {
       const n = _alg32CatCount(c);
-      const rows = (c.cartelli || []).map(s => {
-        const cur = sc[s.id] || {};
-        const on = !!cur.necessario;
-        const pos = cur.posizione || '';
+      const cards = (c.cartelli || []).map(s => {
+        const on = !!(sc[s.id] && sc[s.id].necessario);
         const label = s.testo || s.descr || '';
-        const thumb = s.img
-          ? `<img class="alg32-thumb" src="${s.img}" alt="">`
-          : `<span class="alg32-thumb alg32-thumb--none">—</span>`;
-        return `<div class="alg32-row${on ? ' on' : ''}">
-          ${thumb}
-          <label class="alg32-nec"><input type="checkbox" ${on ? 'checked' : ''}
-            onchange="App.onAlg32Toggle('${s.id}', this.checked)"> Necessario</label>
-          ${s.img ? '' : (label ? `<span class="alg32-lbl">${escHtml(label)}</span>` : '<span class="alg32-lbl alg32-lbl--muted">cartello</span>')}
-          <input class="alg32-pos" type="text" placeholder="Posizione consigliata…"
-            value="${escAttr(pos)}" oninput="App.onAlg32Pos('${s.id}', this.value)">
-        </div>`;
+        const fig = s.img
+          ? `<img class="alg32-big" src="${s.img}" alt="">`
+          : `<span class="alg32-big alg32-big--txt">${escHtml(label || 'Cartello')}</span>`;
+        return `<button type="button" class="alg32-card${on ? ' on' : ''}" data-id="${escAttr(s.id)}"
+            onclick="App.onAlg32Toggle('${s.id}', !this.classList.contains('on'))" title="${escAttr(label)}">
+          <span class="alg32-tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+          ${fig}
+        </button>`;
       }).join('');
-      return `<details class="alg32-cat"${n ? ' open' : ''}>
-        <summary><span class="alg32-cat-name">${escHtml(c.label)}</span>
-          <span class="alg32-cat-badge${n ? ' on' : ''}">${n ? n + ' necessari · SI' : 'NO'}</span></summary>
-        <div class="alg32-rows">${rows}</div>
-      </details>`;
+      return `<section class="alg32-sec" data-cat="${escAttr(c.key || '')}">
+        <div class="alg32-sec-h"><span class="alg32-cat-name">${escHtml(c.label)}</span>
+          <span class="alg32-cat-badge${n ? ' on' : ''}">${n ? n + ' selezionat' + (n === 1 ? 'o' : 'i') + ' · SI' : 'NO'}</span></div>
+        <div class="alg32-grid">${cards}</div>
+      </section>`;
     }).join('');
     box.innerHTML =
       `<div class="alg32-head">
-         <b>Allegato 32 — Segnaletica</b>
-         <span class="alg32-hint">Spunta i cartelli necessari e indica la posizione. La categoria risulta "SI" se ha almeno un cartello. Verrà usato alla generazione degli allegati.</span>
+         <b>Segnaletica di sicurezza</b>
+         <span class="alg32-hint">Tocca i cartelli necessari per selezionarli (si evidenziano in blu). La categoria risulta «SI» se ne ha almeno uno.</span>
        </div>${cat}`;
   }
 
@@ -1607,9 +1694,9 @@ const App = (() => {
     const e = state.alg32Scelte[id] || {};
     e.necessario = !!checked;
     state.alg32Scelte[id] = e;
-    // aggiorna solo il badge/riga senza re-render completo (mantiene focus)
-    const row = document.querySelector(`#alg32-fs-body input[onchange*="'${id}'"]`)?.closest('.alg32-row');
-    if (row) row.classList.toggle('on', !!checked);
+    // aggiorna solo la carta/badge senza re-render completo
+    const card = [...document.querySelectorAll('#alg32-fs-body .alg32-card')].find(x => x.dataset.id === id);
+    if (card) card.classList.toggle('on', !!checked);
     _refreshAlg32Badges();
     _saveAlg32();
   }
@@ -1624,11 +1711,11 @@ const App = (() => {
 
   function _refreshAlg32Badges() {
     (state.alg32Catalog || []).forEach((c, i) => {
-      const det = document.querySelectorAll('#alg32-fs-body .alg32-cat')[i];
+      const det = document.querySelectorAll('#alg32-fs-body .alg32-sec')[i];
       if (!det) return;
       const n = _alg32CatCount(c);
       const badge = det.querySelector('.alg32-cat-badge');
-      if (badge) { badge.textContent = n ? n + ' necessari · SI' : 'NO'; badge.classList.toggle('on', !!n); }
+      if (badge) { badge.textContent = n ? n + ' selezionat' + (n === 1 ? 'o' : 'i') + ' · SI' : 'NO'; badge.classList.toggle('on', !!n); }
     });
   }
 
@@ -1652,25 +1739,84 @@ const App = (() => {
     try { const r = await call('get_piano_tecnico', jp); tec = (r && r.tecnico) || {}; } catch (e) {}
     state.pianoTecnico = tec;
     box.innerHTML =
-      `<div class="piano-panel" style="display:block">
-        <div class="piano-head"><b>Piano di intervento</b>
-         <span class="piano-hint">Copia i PDF e compila le checklist: 01_A (ragione sociale + tecnico), DPI (come Allegato 31), Segnaletica (come Allegato 32, usa la maschera negli Allegati), Antincendio (come Allegato 33). Le tabelle "Disponibilità" dei registri non vengono toccate.</span></div>
-       <div class="piano-tec">
-         <input class="piano-in" type="text" placeholder="Tecnico dedicato (Nome Cognome)" value="${escAttr(tec.nome||'')}" oninput="App.onPianoTecnico('nome', this.value)">
-         <input class="piano-in" type="text" placeholder="Telefono" value="${escAttr(tec.telefono||'')}" oninput="App.onPianoTecnico('telefono', this.value)">
-         <input class="piano-in" type="text" placeholder="Email" value="${escAttr(tec.email||'')}" oninput="App.onPianoTecnico('email', this.value)">
-       </div>
-       <div class="piano-tec">
-         <input class="piano-in" type="text" placeholder="Safety Account (Nome Cognome)" value="${escAttr(tec.sa_nome||'')}" oninput="App.onPianoTecnico('sa_nome', this.value)">
-         <input class="piano-in" type="text" placeholder="Safety Account — Telefono" value="${escAttr(tec.sa_telefono||'')}" oninput="App.onPianoTecnico('sa_telefono', this.value)">
-         <input class="piano-in" type="text" placeholder="Safety Account — Email" value="${escAttr(tec.sa_email||'')}" oninput="App.onPianoTecnico('sa_email', this.value)">
-       </div>
-       ${_estintoriPesoHtml(tec)}
-       <div class="piano-actions">
-         <button class="alg-btn alg-btn--solid" onclick="App.generaPiano()">Genera cartella Piano di intervento</button>
-       </div>
-       <div id="piano-results" class="alg-results"></div>
+      `<div class="pj-wrap">
+        <div class="alg-head">
+          <div><div class="alg-title">Piano di intervento</div>
+            <div class="alg-sub">Genera la cartella del Piano: il modello 01_A compilato con gli interventi, più le checklist DPI, Segnaletica e Antincendio. Le tabelle «Disponibilità» dei registri non vengono toccate.</div></div>
+          <div class="alg-head-actions"><button class="alg-btn alg-btn--solid pj-gen" onclick="App.generaPiano()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Genera cartella Piano di intervento</button></div>
+        </div>
+
+        <div class="pj-step"><span class="pj-num">1</span><div><b>Dati da compilare</b><small>Referenti che compaiono nel documento e dati per le checklist.</small></div></div>
+        <div class="pj-card"><div class="pj-card-h">Consulente tecnico dedicato</div>
+          <div class="pj-grid"><label class="pj-f"><span>Nome e cognome</span><input class="piano-in" type="text" placeholder="Nome Cognome" value="${escAttr(tec.nome||'')}" oninput="App.onPianoTecnico('nome', this.value)"></label> <label class="pj-f"><span>Telefono</span><input class="piano-in" type="text" placeholder="" value="${escAttr(tec.telefono||'')}" oninput="App.onPianoTecnico('telefono', this.value)"></label> <label class="pj-f"><span>Email</span><input class="piano-in" type="text" placeholder="" value="${escAttr(tec.email||'')}" oninput="App.onPianoTecnico('email', this.value)"></label></div></div>
+        <div class="pj-card"><div class="pj-card-h">Safety Account</div>
+          <div class="pj-grid"><label class="pj-f"><span>Nome e cognome</span><input class="piano-in" type="text" placeholder="Nome Cognome" value="${escAttr(tec.sa_nome||'')}" oninput="App.onPianoTecnico('sa_nome', this.value)"></label> <label class="pj-f"><span>Telefono</span><input class="piano-in" type="text" placeholder="" value="${escAttr(tec.sa_telefono||'')}" oninput="App.onPianoTecnico('sa_telefono', this.value)"></label> <label class="pj-f"><span>Email</span><input class="piano-in" type="text" placeholder="" value="${escAttr(tec.sa_email||'')}" oninput="App.onPianoTecnico('sa_email', this.value)"></label></div></div>
+        ${_estintoriPesoHtml(tec) ? `<div class="pj-card"><div class="pj-card-h">Estintori (checklist 06)</div>${_estintoriPesoHtml(tec)}</div>` : ''}
+
+        <div class="pj-sep"></div>
+
+        <div class="pj-step"><span class="pj-num">2</span><div><b>Interventi del Piano (modello 01_A)</b><small>Scelti in automatico dal JSON: spunta per includere o togliere un intervento, apri la riga per correggere i dati.</small></div></div>
+        <div id="piano-interventi" class="pj-list"><div class="lett-empty">Analisi in corso…</div></div>
+
+        <div class="pj-foot"><button class="alg-btn alg-btn--solid pj-gen" onclick="App.generaPiano()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Genera cartella Piano di intervento</button></div>
+        <div id="piano-results" class="alg-results"></div>
       </div>`;
+    _pianoInterventi();
+  }
+
+  async function _pianoInterventi() {
+    const jp = state.currentClient?.json_path, box = document.getElementById('piano-interventi');
+    if (!jp || !box) return;
+    const r = await call('analizza_piano', jp);
+    if (!r || r.error) { box.innerHTML = `<div class="lett-empty">${escHtml(r?.error || 'Errore analisi')}</div>`; return; }
+    state.pianoInterventi = r.interventi;
+    const gr = [], ix = new Map();
+    r.interventi.forEach(b => { if (!ix.has(b.gruppo)) { ix.set(b.gruppo, gr.length); gr.push({ nome: b.gruppo, items: [] }); } gr[ix.get(b.gruppo)].items.push(b); });
+    box.innerHTML = `<div class="lett-toolbar" id="piano-bar"></div>` + gr.map(g => `<div class="lett-group"><div class="lett-group-h">${escHtml(g.nome)}</div>${g.items.map(_pianoCard).join('')}</div>`).join('');
+    _pianoBar();
+  }
+  function _pianoCard(b) {
+    const badge = b.modificato ? '<span class="lett-badge opt">modificato dal tecnico</span>'
+      : (b.stato !== 'OK' && b.stato !== 'Sempre' ? '<span class="lett-badge opt">dato non rilevato</span>'
+      : (b.auto ? '<span class="lett-badge on">automatico</span>' : '<span class="lett-badge off">non rilevato</span>'));
+    const campi = b.campi.map(c => `<label class="lett-field"><span class="lett-field-l">${escHtml(c.label)}</span>
+      <input type="text" class="lett-in" value="${escAttr(c.valore || '')}" oninput="App.pianoCampo('${b.id}','${c.key}',this.value)"></label>`).join('');
+    const opz = b.opzioni.map(o => `<label class="lett-field"><span class="lett-field-l"><input type="checkbox" ${o.attiva ? 'checked' : ''} onchange="App.pianoOpz('${b.id}','${o.key}',this.checked)"> ${escHtml(o.label)}</span></label>`).join('');
+    return `<div class="lett-card${b.selezionato ? ' on' : ''}" data-pbox="${b.id}">
+      <div class="lett-row"><input type="checkbox" class="lett-chk" ${b.selezionato ? 'checked' : ''} onchange="App.pianoToggle('${b.id}',this.checked)">
+        <span class="lett-sum" onclick="App.pianoExpand('${b.id}')"><b>${b.id}</b> — ${escHtml(b.nome)}</span>${badge}</div>
+      <div class="lett-detail" id="pd-${b.id}" style="display:none">
+        <div class="lett-cond"><b>Regola:</b> ${escHtml(b.regola)}</div>${opz ? `<div class="lett-fields">${opz}</div>` : ''}${campi ? `<div class="lett-fields">${campi}</div>` : ''}</div></div>`;
+  }
+  function _pianoBar() {
+    const bar = document.getElementById('piano-bar'); if (!bar) return;
+    const l = state.pianoInterventi || [];
+    bar.innerHTML = `<span class="lett-count"><b>${l.filter(b => b.selezionato).length}</b> / ${l.length} interventi inclusi</span><span class="chfilter-spacer"></span>
+      <button class="chfilter" onclick="App.pianoAuto()">Ripristina automatici</button>`;
+  }
+  let _pianoIT = null;
+  function _pianoSalva() {
+    const jp = state.currentClient?.json_path; if (!jp) return;
+    clearTimeout(_pianoIT);
+    _pianoIT = setTimeout(() => call('salva_piano_tecnico', jp, state.pianoTecnico || {}).catch(() => {}), 400);
+  }
+  function pianoToggle(id, on) {
+    const t = state.pianoTecnico ||= {}; (t._scelte ||= {})[id] = !!on;
+    const b = state.pianoInterventi.find(x => x.id === id); b.selezionato = !!on; b.modificato = b.auto !== !!on;
+    const c = document.querySelector(`.lett-card[data-pbox="${id}"]`); if (c) c.classList.toggle('on', !!on);
+    _pianoBar(); _pianoSalva();
+  }
+  function pianoOpz(id, k, on) { const t = state.pianoTecnico ||= {}; (t._scelte ||= {})[id + '.' + k] = !!on; _pianoSalva(); }
+  function pianoCampo(id, k, v) { const t = state.pianoTecnico ||= {}; ((t._campi ||= {})[id] ||= {})[k] = v; _pianoSalva(); }
+  function pianoExpand(id) { const d = document.getElementById('pd-' + id); if (d) d.style.display = d.style.display === 'none' ? '' : 'none'; }
+  async function pianoAuto() {
+    const jp = state.currentClient?.json_path; if (!jp) return;
+    const t = state.pianoTecnico ||= {}; delete t._scelte; delete t._campi;
+    await call('salva_piano_tecnico', jp, t); _pianoInterventi();
   }
 
   // #20b: maschera peso/litri estintori per la checklist 06. I tipi presenti si
@@ -1923,6 +2069,76 @@ const App = (() => {
     if (res && res.error) toast(res.error, 'info');
   }
 
+  const _WARN_TRI = '<svg width="14" height="14" viewBox="0 0 24 24" fill="#f59e0b" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4" stroke="#7c2d12" stroke-linecap="round"/><circle cx="12" cy="16.8" r=".6" fill="#7c2d12" stroke="#7c2d12"/></svg>';
+  function _warnTri(px, col) {
+    return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="${col || '#f59e0b'}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.9" r="1.1" fill="#fff" stroke="none"/></svg>`;
+  }
+  // Menu «Cosa vuoi gestire?»: apertura al passaggio del mouse con ritardo (hover-intent)
+  function _initCxAcc() {
+    const root = document.querySelector('.cxacc');
+    if (!root || root._acc) return;
+    root._acc = true;
+    const items = [...root.querySelectorAll('.cxacc-item:not(.cxacc-item--off)')];
+    let tOpen = null, tClose = null;
+    const apri = it => { items.forEach(o => { if (o !== it) o.classList.remove('open'); }); it.classList.add('open'); };
+    items.forEach(it => {
+      it.addEventListener('mouseenter', () => {
+        clearTimeout(tClose); clearTimeout(tOpen);
+        tOpen = setTimeout(() => apri(it), 110);
+      });
+    });
+    root.addEventListener('mouseleave', () => {
+      clearTimeout(tOpen); clearTimeout(tClose);
+      tClose = setTimeout(() => items.forEach(o => o.classList.remove('open')), 220);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', _initCxAcc);
+  setTimeout(_initCxAcc, 600);
+  const _WX_LV = { errore: 'Da correggere', attenzione: 'Attenzione', info: 'Suggerimento' };
+  function _wxCards(avvisi, listId) {
+    return avvisi.map((a, wi) => {
+      const t = a.cap_id ? ` data-cap-goto="${escAttr(a.cap_id)}" data-wl="${escAttr(listId || '')}" data-wi="${wi}"` : '';
+      const lv = escAttr(a.livello);
+      return `<div class="wx-card wx-c-${lv}${a.cap_id ? ' wx-go' : ''}"${t}>
+        <span class="wx-bar"></span>
+        <div class="wx-main">
+          <div class="wx-meta"><span class="wx-lv">${_WX_LV[a.livello] || ''}</span>${a.capitolo ? `<span class="warn-cap">${escHtml(a.capitolo)}</span>` : ''}</div>
+          <div class="wx-msg">${escHtml(a.messaggio)}</div>
+          ${a.soluzione ? `<div class="wx-fix"><b>Come risolvere</b>${escHtml(a.soluzione)}</div>` : ''}
+        </div>
+        ${a.cap_id ? '<span class="wx-arrow" title="Apri il capitolo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>' : ''}
+      </div>`;
+    }).join('');
+  }
+  function _wxBox(avvisi, listId, chevId, toggleFn, extraFoot) {
+    (state.warnLists ||= {})[listId] = avvisi;
+    if (!avvisi.length) {
+      return `<div class="wx wx-ok"><span class="wx-badge">${ic('check_circle', 34)}</span>
+        <div class="wx-head" style="cursor:default"><div class="wx-ht"><span class="wx-t">Controllo dati</span>
+        <span class="wx-s">Tutto a posto: nessuna segnalazione da verificare prima di generare il DVR</span></div>
+        <span class="wx-pills"><span class="warn-pill w-ok">Tutto a posto</span></span></div>${extraFoot ? `<div class="wx-list" style="display:block">${extraFoot}</div>` : ''}</div>`;
+    }
+    const nErr = avvisi.filter(a => a.livello === 'errore').length;
+    const sev = nErr ? 'errore' : 'attenzione';
+    const n = avvisi.length;
+    return `<div class="wx wx-${sev}">
+      <span class="wx-badge">${_warnTri(34, nErr ? '#dc2626' : '#f59e0b')}</span>
+      <div class="wx-head" onclick="App.${toggleFn}()">
+        <div class="wx-ht"><span class="wx-t">Controllo dati</span><span class="wx-s">${n} segnalazion${n === 1 ? 'e' : 'i'} da verificare prima di generare il DVR</span></div>
+        <span class="wx-pills">${_warnRiepilogo(avvisi)}</span>
+        <span class="wx-chev" id="${chevId}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+      </div>
+      <div class="wx-list" id="${listId}" style="display:none">${_wxCards(avvisi, listId)}${extraFoot || ''}</div>
+    </div>`;
+  }
+  function _warnRiepilogo(av) {
+    const n = l => av.filter(x => x.livello === l).length;
+    const p = [];
+    if (n('errore')) p.push(`<span class="warn-pill w-err">${n('errore')} da correggere</span>`);
+    if (n('attenzione')) p.push(`<span class="warn-pill w-att">${n('attenzione')} attenzione</span>`);
+    if (n('info')) p.push(`<span class="warn-pill w-inf">${n('info')} suggerimenti</span>`);
+    return p.length ? ' ' + p.join('') : '';
+  }
   // 3 passi IN LINEA nella testata navy della pagina cliente.
   async function _renderClientSteps(client, done, total) {
     const box = document.getElementById('cd-steps');
@@ -1935,22 +2151,14 @@ const App = (() => {
     const s1txt = nAvv ? `${nAvv} da sistemare` : 'A posto';
     const s3cls = allDone ? 'ok' : '';
     const s3txt = allDone ? 'Pronto' : 'In attesa';
-    box.innerHTML = `
-      <div class="cd-phase ${s1cls}" onclick="App.openChecklist()">
-        <span class="cd-phase-n">1</span>
-        <span class="cd-phase-l">Controlla i dati</span>
-        <span class="cd-phase-v">${s1txt}</span>
-      </div>
-      <div class="cd-phase active">
-        <span class="cd-phase-n">2</span>
-        <span class="cd-phase-l">Compila i capitoli</span>
-        <span class="cd-phase-v">${done}/${total}</span>
-      </div>
-      <div class="cd-phase ${s3cls}" onclick="App.compileAllToFolder('docx')">
-        <span class="cd-phase-n">3</span>
-        <span class="cd-phase-l">Genera il DVR</span>
-        <span class="cd-phase-v">${s3txt}</span>
-      </div>`;
+    const dl = document.getElementById('cd-download-btn');
+    if (dl) dl.style.display = allDone ? '' : 'none';
+    const clb = document.getElementById('cd-checklist-btn');
+    if (clb) {
+      clb.querySelectorAll('.warn-tri').forEach(n => n.remove());
+    }
+    box.innerHTML = '';   // i 3 passi (Controlla i dati / Compila i capitoli / Genera il DVR) sono stati tolti: creavano confusione
+    box.style.display = 'none';
   }
 
   // Barra filtri dei capitoli + pulsante "Continua".
@@ -2029,16 +2237,15 @@ const App = (() => {
     if (!_chapterHasTemplateData(cid) || !state.currentClient?.da_template) return '';
     const on = _usaTemplateCap(cid);
     return `
-      <label class="tmpl-cap-toggle${on ? ' on' : ''}">
-        <input type="checkbox" ${on ? 'checked' : ''}
-          onchange="App.onToggleTemplateCap('${cid}', this.checked)">
-        <span class="tmpl-toggle-body">
+      <div class="p-row tmpl-cap-toggle${on ? ' on' : ''}">
+        <span class="tmpl-toggle-body p-row__text">
           <span class="tmpl-toggle-title">Usa i dati del template per questo capitolo</span>
           <span class="tmpl-toggle-hint">${on
             ? 'Attivo: valori precompilati dal template (modificabili).'
             : 'Disattivato: compili questo capitolo da zero.'}</span>
         </span>
-      </label>`;
+        <div class="p-row__control">${_segSiNo(on, `App.onToggleTemplateCap('${cid}', true)`, `App.onToggleTemplateCap('${cid}', false)`, { sm: true, label: 'Usa i dati del template per questo capitolo' })}</div>
+      </div>`;
   }
 
   async function onToggleTemplateCap(cid, checked) {
@@ -2082,7 +2289,7 @@ const App = (() => {
     const _nEscl = chaptersInfo.filter(ch => _isCapEscluso(ch.id)).length;
     const _magicBtn = _nEscl > 0
       ? `<button class="ch-magic" onclick="App.toggleShowExcluded()" title="Mostra/nascondi i capitoli non applicabili">
-           ✨ ${state.showExcluded ? 'Nascondi' : 'Mostra'} capitoli esclusi (${_nEscl})
+           ${state.showExcluded ? 'Nascondi' : 'Mostra'} capitoli esclusi (${_nEscl})
          </button>`
       : '';
     grid.innerHTML = '<div id="client-warn-banner"></div>'
@@ -2179,30 +2386,16 @@ const App = (() => {
     if (!box || !path) return;
     let avvisi = [];
     try { avvisi = await call('controlla_dati', path) || []; } catch (e) { avvisi = []; }
-    if (!avvisi.length) { box.innerHTML = ''; return; }
-    const ic = (lv) => lv === 'errore' ? '⛔' : lv === 'attenzione' ? '⚠️' : 'ℹ️';
-    const nErr = avvisi.filter(a => a.livello === 'errore').length;
-    const sev = nErr ? 'errore' : 'attenzione';
-    box.innerHTML = `
-      <div class="client-warn cw-${sev}">
-        <div class="client-warn-head" onclick="App.toggleClientWarn()">
-          <span class="cw-ico">${ic(sev)}</span>
-          <span class="cw-text"><b>Controllo dati:</b> ${avvisi.length} incongruenz${avvisi.length === 1 ? 'a' : 'e'} da sistemare</span>
-          <span class="cw-chevron" id="cw-chevron">▾</span>
-        </div>
-        <div class="client-warn-list" id="client-warn-list" style="display:none">
-          ${avvisi.map(a => {
-            const t = a.target ? ` data-cl-goto="${escAttr(JSON.stringify(a.target))}"` : '';
-            return `<div class="cw-item cw-item-${escAttr(a.livello)}${a.target ? ' cw-item-clickable' : ''}"${t}>
-            <div class="cw-msg">${ic(a.livello)} ${escHtml(a.messaggio)}${a.target ? ' <span class="cl-warn-go">→ apri e correggi</span>' : ''}</div>
-            ${a.soluzione ? `<div class="cw-fix"><b>Come risolvere:</b> ${escHtml(a.soluzione)}</div>` : ''}
-          </div>`;
-          }).join('')}
-          <div class="cw-foot"><button class="btn btn-outline btn-sm" onclick="App.openChecklist()">Apri checklist dati</button></div>
-        </div>
-      </div>`;
-    box.querySelectorAll('[data-cl-goto]').forEach(el =>
-      el.addEventListener('click', () => gotoChecklistField(el.getAttribute('data-cl-goto'))));
+    box.innerHTML = _wxBox(avvisi, 'client-warn-list', 'cw-chevron', 'toggleClientWarn',
+      '');
+    _wxBind(box, false);
+  }
+
+  function showClientWarn() {
+    const list = document.getElementById('client-warn-list');
+    if (!list) return;
+    if (list.style.display === 'none') toggleClientWarn();
+    list.closest('.wx')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function toggleClientWarn() {
@@ -2211,7 +2404,7 @@ const App = (() => {
     if (!list) return;
     const open = list.style.display === 'none';
     list.style.display = open ? 'block' : 'none';
-    if (chev) chev.textContent = open ? '▴' : '▾';
+    list.closest('.wx')?.classList.toggle('open', open);
   }
 
   function toggleChecklistWarn() {
@@ -2220,62 +2413,20 @@ const App = (() => {
     if (!list) return;
     const open = list.style.display === 'none';
     list.style.display = open ? 'block' : 'none';
-    if (chev) chev.textContent = open ? '▾' : '▸';
-  }
-
-  function _showChapterCompleteAnim(chapterId, onDone) {
-    const ch = (state.chaptersCache || []).find(c => c.id === chapterId);
-    const title = ch?.title || `Capitolo ${chapterId}`;
-    const active = _capitoliDaCompilare();
-    const nextId = active[active.indexOf(chapterId) + 1];
-    const nextCh = nextId ? (state.chaptersCache || []).find(c => c.id === nextId) : null;
-    const nextLine = nextCh
-      ? `<div class="cda-next">Prossimo: Cap. ${nextId} — ${escHtml(nextCh.title)}</div>`
-      : `<div class="cda-next">Ultimo capitolo completato</div>`;
-    const continuaLabel = nextCh ? 'Continua →' : 'Torna alla lista ✓';
-    const eyeSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
-
-    const el = document.createElement('div');
-    el.className = 'cda-overlay';
-    el.innerHTML = `
-      <div class="cda-card">
-        <div class="cda-check">${ic('check_circle', 72)}</div>
-        <div class="cda-title">${escHtml(title)}</div>
-        <div class="cda-badge">Già compilato dal JSON</div>
-        ${nextLine}
-        <div class="cda-ask">Vuoi visualizzare l'anteprima di questo capitolo?</div>
-        <div class="cda-actions">
-          <button class="cda-btn" id="cda-preview">${eyeSvg} Visualizza anteprima</button>
-          <button class="cda-btn cda-btn--primary" id="cda-continue">${continuaLabel}</button>
-        </div>
-      </div>`;
-    document.body.appendChild(el);
-
-    const btnPreview  = el.querySelector('#cda-preview');
-    const btnContinue = el.querySelector('#cda-continue');
-    if (btnPreview) {
-      btnPreview.addEventListener('click', () => previewChapterFromHistory(chapterId));
-    }
-    if (btnContinue) {
-      btnContinue.addEventListener('click', () => {
-        el.classList.add('cda-out');
-        const cleanup = () => { el.remove(); onDone(); };
-        const fallback = setTimeout(cleanup, 500);
-        el.addEventListener('animationend', () => { clearTimeout(fallback); cleanup(); }, { once: true });
-      });
-    }
+    list.closest('.wx')?.classList.toggle('open', open);
   }
 
   async function startChapter(chapterId, savedFormData = null, direction = 'forward', forceEdit = false) {
+    document.getElementById('warn-float')?.remove();
     state.freshImport = false;
     _resetPreviewState();
     if (!state.currentClient?.json_path) {
       toast('Carica prima un file JSON per questo cliente', 'error'); return;
     }
     showLoading('Lettura JSON…');
+    await _strumentiCarica();
     const res = await call('load_json_from_path', state.currentClient.json_path);
-    hideLoading();
-    if (!res || res.error) { toast(res?.error || 'Errore lettura JSON', 'error'); return; }
+    if (!res || res.error) { hideLoading(); toast(res?.error || 'Errore lettura JSON', 'error'); return; }
     state.jsonRaw   = res.json_raw;
     state.extracted = res.extracted;
 
@@ -2285,7 +2436,6 @@ const App = (() => {
     // apribile/modificabile dal back office).
     showLoading('Valutazione campi…');
     const assessment = await call('evaluate_fields', chapterId, res.json_raw, _usaTemplateCap(chapterId), forceEdit);
-    hideLoading();
     state.autoFields   = assessment?.auto || {};
     state.manualFields = assessment?.manual || [];
     state.tablePrefill = assessment?.table_prefill || {};
@@ -2299,7 +2449,7 @@ const App = (() => {
       if (direction === 'backward') {
         const _prevId = _currIdx > 0 ? _active[_currIdx - 1] : null;
         if (_prevId) await startChapter(_prevId, null, 'backward');
-        else await goBackFromForm(true);
+        else { hideLoading(); await goBackFromForm(true); }
         return;
       }
 
@@ -2318,12 +2468,7 @@ const App = (() => {
       const _upd = state.history.find(c => c.json_path === state.currentClient?.json_path);
       if (_upd) { state.currentClient = _upd; }
       const _nextId = _active[_currIdx + 1];
-      openChapterForm(chapterId, state.currentClient.name, true, null);
-      await new Promise(r => setTimeout(r, 0));
-      _showChapterCompleteAnim(chapterId, async () => {
-        if (_nextId) { await startChapter(_nextId, null, 'forward'); }
-        else         { await goBackFromForm(true); }
-      });
+      try { await openChapterForm(chapterId, state.currentClient.name, true, null); } finally { hideLoading(); }
       return;
     }
 
@@ -2338,7 +2483,7 @@ const App = (() => {
       if (_saved && typeof _saved === 'object') savedFormData = _saved;
     }
 
-    openChapterForm(chapterId, state.currentClient.name, true, savedFormData);
+    try { await openChapterForm(chapterId, state.currentClient.name, true, savedFormData); } finally { hideLoading(); }
   }
 
   async function recompileChapter(chapterId) {
@@ -2348,22 +2493,27 @@ const App = (() => {
     await startChapter(chapterId, savedFormData);
   }
 
+  // «Cap. N — Nome capitolo» (DESIGN.md §3): unica funzione, nome da get_chapters (state.chaptersCache)
+  function _titoloCapitolo(cid) {
+    const ci = (state.chaptersCache || []).find(c => String(c.id) === String(cid));
+    return ci && ci.title ? `Cap. ${cid} — ${ci.title}` : `Cap. ${cid}`;
+  }
+
   /* ── Chapter form ───────────────────────────────────────────────────── */
   async function openChapterForm(chapterId, clientName, fromClient = false, savedFormData = null) {
+    try { window.TM && TM.ev('cap_apri', { cap: String(chapterId), gia: !!savedFormData }); } catch (e) {}
     state.currentChapter = chapterId;
+    _ckAggiorna();
     state.fromClientView = fromClient;
     state.formValues     = {};
     state.inailSelected  = null;
 
-    const titles = {
-      '1': 'Anagrafica Azienda',
-      '2': 'Valutazione Generale dei Rischi',
-    };
-    // Aggiorna la topbar con il capitolo corrente
-    const topbarStep = document.getElementById('form-topbar-step');
-    if (topbarStep) {
-      topbarStep.textContent = `CAPITOLO ${chapterId} — ${titles[chapterId] || `Capitolo ${chapterId}`}`.toUpperCase();
+    // Titolo editor: «Cap. N — Nome capitolo», con il nome preso dalla stessa fonte per tutti i capitoli
+    if (!state.chaptersCache || !state.chaptersCache.length) {
+      try { state.chaptersCache = (await call('get_chapters')) || []; } catch (e) {}
     }
+    const topbarStep = document.getElementById('form-topbar-step');
+    if (topbarStep) topbarStep.textContent = _titoloCapitolo(chapterId);
     // Nome cliente nel pulsante back
     const backLabel = document.getElementById('form-topbar-back-label');
     if (backLabel) backLabel.textContent = state.currentClient?.name || 'Home';
@@ -2420,7 +2570,20 @@ const App = (() => {
             && savedFormData[fd.id] && typeof savedFormData[fd.id] === 'object'
             && !(fd.id === 'cap10_editor' && savedFormData[fd.id].versione !== 2)
             && !(fd.id === 'cap11_editor' && savedFormData[fd.id].versione !== 2)) {
+          const _pf = state.tablePrefill[fd.id];
           state.tablePrefill[fd.id] = savedFormData[fd.id];
+          if (fd.id === 'cap5_editor' && !savedFormData[fd.id].seg_sez && _pf && _pf.seg_sez) {
+            state.tablePrefill[fd.id] = { ...savedFormData[fd.id], seg_sez: JSON.parse(JSON.stringify(_pf.seg_sez)) };
+          }
+          // Cap4: bozza salvata prima della sezione Impianti → valori dal JSON + vecchie scelte
+          if (fd.id === 'cap4_editor' && !savedFormData[fd.id].impianti_sez && _pf && _pf.impianti_sez) {
+            const sv = savedFormData[fd.id], im = JSON.parse(JSON.stringify(_pf.impianti_sez));
+            if (typeof sv.lavori_tensione === 'boolean') im.elettrico.lavori_tensione = sv.lavori_tensione ? 'Sì' : 'No';
+            if (typeof sv.manutenzione_affidata === 'boolean') im.termico.manutenzione_affidata = sv.manutenzione_affidata ? 'Sì' : 'No';
+            const isp = sv.aeraulico_ispezioni || {};
+            ['resp_visiva', 'esec_visiva', 'resp_tecnica', 'esec_tecnica'].forEach(k => { if (isp[k]) im.aeraulico[k] = isp[k]; });
+            state.tablePrefill[fd.id] = { ...sv, impianti_sez: im };
+          }
         }
       }
     }
@@ -2435,6 +2598,8 @@ const App = (() => {
 
     updateGruppo();
     showView('form');
+    { const _fs = document.getElementById('form-scroll'); if (_fs && !state.pendingFocus) _fs.scrollTop = 0; }   // un capitolo si apre sempre dall'inizio
+    if (state.pendingFocus) setTimeout(_applyPendingFocus, 350);
 
     // Animazione di apertura: il form entra da destra come unità.
     // Solo su apertura diretta — la navigazione prev/next gestisce da sé la direzione.
@@ -2450,11 +2615,160 @@ const App = (() => {
     }
   }
 
+  /* ── Aprendo un gruppo o una sezione la pagina si porta sulla sua testata (non resta in basso) ── */
+  (function _autoScrollApertura() {
+    let t0 = 0;
+    const SEL_HDR = 'summary, .cap2-accordion-header, .c20-area-hdr, .c10-gruppo-hdr, [onclick*="App.toggleC10Gruppo"], [onclick*="App.toggleC20Area"], [onclick*="App.toggleCap2Group"], [onclick*="App.toggleCap3Locale"], [onclick*="App.toggleCap20Full"]';
+    const vaA = el => {
+      if (!el || !el.isConnected) return;
+      const sc = document.getElementById('form-scroll');
+      if (!sc || !sc.contains(el)) return;
+      const r = el.getBoundingClientRect(), rs = sc.getBoundingClientRect();
+      sc.scrollTo({ top: sc.scrollTop + (r.top - rs.top) - 12, behavior: 'smooth' });
+    };
+    document.addEventListener('click', e => {
+      const h = e.target.closest && e.target.closest(SEL_HDR);
+      if (!h || !document.getElementById('view-form')?.classList.contains('active')) return;
+      if (e.target.closest('button:not(.cap2-accordion-header), input, select, textarea, a, label')) { if (!h.matches('summary')) return; }
+      t0 = Date.now();
+      // la maschera si può ridisegnare: si controlla poco dopo se il gruppo è aperto
+      setTimeout(() => {
+        const box = h.closest('details') || h.parentElement;
+        const sib = h.nextElementSibling;
+        const aperto = (h.matches('summary') && box && box.open === true) || (sib && sib.classList.contains('open')) || (box && box.classList.contains('open'));
+        if (aperto) vaA(h.isConnected ? h : box);
+      }, 120);
+    }, true);
+  })();
+
+  /* ── Checklist PDF affiancata (schermo diviso) ─────────────────────── */
+  async function _ckAggiorna() {
+    const btn = document.getElementById('form-topbar-checklist');
+    const vf = document.getElementById('view-form');
+    let ok = false;
+    try {
+      const r = state.currentClient?.json_path ? await call('checklist_info', state.currentClient.json_path) : null;
+      ok = !!(r && r.esiste); state.checklistPath = ok ? r.path : '';
+    } catch (e) { state.checklistPath = ''; }
+    if (btn) btn.style.display = ok ? 'flex' : 'none';   // solo per i clienti scaricati con il report tecnico
+    if (vf) vf.classList.toggle('ck-open', !!(state.ckOpen && ok));
+    if (state.ckOpen && ok) _ckCarica(); else if (!ok) state.ckOpen = false;
+  }
+  const CK_ZOOMS = [50, 65, 80, 100, 125, 150, 200, 250, 300];
+  async function _ckCarica() {
+    const box = document.getElementById('ck-pages'); if (!box || !state.checklistPath) return;
+    if (box.dataset.src === state.checklistPath) return;
+    box.dataset.src = state.checklistPath; box.innerHTML = '<div style="padding:20px;color:#5b6b7d;font-size:12.5px">Caricamento…</div>';
+    const jp = state.currentClient?.json_path || '';
+    const r = await call('checklist_pagine', jp);
+    if (!r || !r.pagine) { box.dataset.src = ''; box.innerHTML = '<div style="padding:20px;color:#b42318;font-size:12.5px">Impossibile aprire il report tecnico.</div>'; return; }
+    box.innerHTML = '';
+    if (!state.ckZoom) state.ckZoom = 100;
+    const io = new IntersectionObserver(es => es.forEach(async en => {
+      if (!en.isIntersecting) return;
+      const el = en.target; io.unobserve(el);
+      const q = await call('checklist_pagina', jp, +el.dataset.n, 190);
+      if (q && q.b64) el.innerHTML = '<img alt="" src="data:image/jpeg;base64,' + q.b64 + '">';
+    }), { root: document.getElementById('ck-scroll'), rootMargin: '600px 0px' });
+    r.pagine.forEach(([w, h], i) => {
+      const d = document.createElement('div'); d.className = 'ck-pg'; d.dataset.n = i;
+      d.style.aspectRatio = w + ' / ' + h; box.appendChild(d); io.observe(d);
+    });
+    _ckApplicaZoom();
+  }
+  function _ckApplicaZoom() {
+    const box = document.getElementById('ck-pages'); if (!box) return;
+    box.style.width = (state.ckZoom || 100) + '%';
+    const v = document.getElementById('ck-zoom-val'); if (v) v.textContent = (state.ckZoom || 100) + '%';
+  }
+  function ckZoom(dir) {
+    let z = state.ckZoom || 100;
+    if (dir === 0) z = 100;
+    else { let i = CK_ZOOMS.indexOf(z); if (i < 0) i = 3; z = CK_ZOOMS[Math.max(0, Math.min(CK_ZOOMS.length - 1, i + dir))]; }
+    const sc = document.getElementById('ck-scroll');
+    const rel = sc && sc.scrollHeight ? sc.scrollTop / sc.scrollHeight : 0;
+    state.ckZoom = z; _ckApplicaZoom();
+    if (sc) sc.scrollTop = rel * sc.scrollHeight;
+  }
+  /* ── Verbale PDF affiancato alla Lettera di consegna ───────────────── */
+  async function _vbAggiorna() {
+    const btn = document.getElementById('lettera-vb-btn');
+    let ok = false;
+    try {
+      const r = state.currentClient?.json_path ? await call('checklist_info', state.currentClient.json_path, 'verbale') : null;
+      ok = !!(r && r.esiste);
+    } catch (e) { ok = false; }
+    state.vbDisp = ok;
+    if (btn) btn.style.display = ok ? 'inline-flex' : 'none';   // solo per i clienti con il verbale scaricato
+    if (!ok) state.vbOpen = false;
+    document.body.classList.toggle('vb-open', !!(state.vbOpen && ok && state.clientSection === 'lettera'));
+    if (state.vbOpen && ok) _vbCarica();
+  }
+  async function _vbCarica() {
+    const box = document.getElementById('vb-pages'); if (!box) return;
+    const jp = state.currentClient?.json_path || '';
+    if (box.dataset.src === jp) return;
+    box.dataset.src = jp; box.innerHTML = '<div style="padding:20px;color:#5b6b7d;font-size:12.5px">Caricamento…</div>';
+    const r = await call('checklist_pagine', jp, 'verbale');
+    if (!r || !r.pagine) { box.dataset.src = ''; box.innerHTML = '<div style="padding:20px;color:#b42318;font-size:12.5px">Impossibile aprire il verbale.</div>'; return; }
+    box.innerHTML = '';
+    if (!state.vbZoom) state.vbZoom = 100;
+    const io = new IntersectionObserver(es => es.forEach(async en => {
+      if (!en.isIntersecting) return;
+      const el = en.target; io.unobserve(el);
+      const q = await call('checklist_pagina', jp, +el.dataset.n, 190, 'verbale');
+      if (q && q.b64) el.innerHTML = '<img alt="" src="data:image/jpeg;base64,' + q.b64 + '">';
+    }), { root: document.getElementById('vb-scroll'), rootMargin: '600px 0px' });
+    r.pagine.forEach(([w, h], i) => {
+      const d = document.createElement('div'); d.className = 'ck-pg'; d.dataset.n = i;
+      d.style.aspectRatio = w + ' / ' + h; box.appendChild(d); io.observe(d);
+    });
+    _vbApplicaZoom();
+  }
+  function _vbApplicaZoom() {
+    const box = document.getElementById('vb-pages'); if (!box) return;
+    box.style.width = (state.vbZoom || 100) + '%';
+    const v = document.getElementById('vb-zoom-val'); if (v) v.textContent = (state.vbZoom || 100) + '%';
+  }
+  function vbZoom(dir) {
+    let z = state.vbZoom || 100;
+    if (dir === 0) z = 100;
+    else { let i = CK_ZOOMS.indexOf(z); if (i < 0) i = 3; z = CK_ZOOMS[Math.max(0, Math.min(CK_ZOOMS.length - 1, i + dir))]; }
+    const sc = document.getElementById('vb-scroll');
+    const rel = sc && sc.scrollHeight ? sc.scrollTop / sc.scrollHeight : 0;
+    state.vbZoom = z; _vbApplicaZoom();
+    if (sc) sc.scrollTop = rel * sc.scrollHeight;
+  }
+  async function toggleVerbale() {
+    if (!state.vbDisp) return;
+    state.vbOpen = !state.vbOpen; await _vbAggiorna();
+  }
+
+  async function toggleChecklistSplit() {
+    if (!state.checklistPath) return;
+    state.ckOpen = !state.ckOpen; await _ckAggiorna();
+  }
+  (function _ckResizer() {
+    document.addEventListener('mousedown', e => {
+      if (e.target.id !== 'form-resizer') return;
+      const vf = document.getElementById('view-form'), split = document.getElementById('form-split');
+      vf.classList.add('ck-drag'); e.target.classList.add('drag'); e.preventDefault();
+      const move = ev => {
+        const r = split.getBoundingClientRect();
+        const w = Math.min(Math.max(r.right - ev.clientX, 280), r.width * 0.75);
+        split.style.setProperty('--ck-w', w + 'px');
+      };
+      const up = () => { vf.classList.remove('ck-drag'); e.target.classList.remove('drag');
+        document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    });
+  })();
+
   async function goBackFromForm(skipSave = false) {
     _resetPreviewState();
     if (!skipSave) await saveChapterDraft();
     if (state.fromClientView && state.currentClient?.id) {
-      showClient(state.currentClient.id);
+      showClient(state.currentClient.id, state.clientSection);   // torna alla sezione da cui eri partito (un solo passo indietro)
     } else {
       showHome();
     }
@@ -2473,6 +2787,20 @@ const App = (() => {
       '',          // output_path vuoto = bozza (non ancora esportato)
       allData
     );
+    // Tiene allineata la copia in memoria del cliente: altrimenti «Continua»/Anteprima/Ri-genera
+    // rileggevano la bozza VECCHIA e il capitolo tornava ai valori iniziali (es. RSPP/RLS Tipologia).
+    try {
+      const _snap = JSON.parse(JSON.stringify(allData));
+      const _jp = state.currentClient?.json_path;
+      [state.currentClient, ...(state.history || []).filter(c => c.json_path === _jp)].forEach(cl => {
+        if (!cl) return;
+        cl.chapters = cl.chapters || [];
+        let ch = cl.chapters.find(c => c.id === state.currentChapter);
+        if (!ch) { ch = { id: state.currentChapter, title: `Capitolo ${state.currentChapter}`, output_path: '', manual_edit: false }; cl.chapters.push(ch); }
+        ch.form_data = _snap;
+        ch.completed_at = new Date().toISOString();
+      });
+    } catch (e) {}
     _maybeStalePreview();
   }
 
@@ -2480,14 +2808,12 @@ const App = (() => {
     const scroll = document.getElementById('form-scroll');
     if (scroll) {
       scroll.classList.add(exitCls);
-      await Promise.race([
-        new Promise(r => scroll.addEventListener('animationend', r, { once: true })),
-        new Promise(r => setTimeout(r, 500))
-      ]);
-      scroll.classList.remove(exitCls);
+      await new Promise(r => setTimeout(r, 150));
     }
-    await fn();
+    await fn();   // la pagina resta invisibile (exit con forwards) mentre si prepara la nuova
     if (scroll) {
+      scroll.classList.remove(exitCls);
+      scroll.scrollTop = 0;
       scroll.classList.add(enterCls);
       scroll.addEventListener('animationend', () => scroll.classList.remove(enterCls), { once: true });
     }
@@ -2530,9 +2856,10 @@ const App = (() => {
   }
 
   function editChapter(chapterId) {
-    const ch = state.currentClient?.chapters?.find(c => c.id === chapterId);
-    // forceEdit: apre sempre l'editor, anche per i capitoli auto-completati dal JSON
-    startChapter(chapterId, ch?.form_data || null, 'forward', true);
+    document.getElementById('warn-float')?.remove();
+    // forceEdit: apre sempre l'editor, anche per i capitoli auto-completati dal JSON.
+    // La bozza si rilegge dalla history (null): niente copie in memoria possibilmente vecchie.
+    startChapter(chapterId, null, 'forward', true);
   }
 
   async function exportChapterFromHistory(chapterId) {
@@ -2586,7 +2913,7 @@ const App = (() => {
     if (!data) return;
     const COLS_CBG = [
       ['Uomini','uomini'],['Donne','donne'],['Minori','minori'],
-      ['Stranieri','stranieri'],['Tip.Contr.','contratti'],
+      ['Stranieri','stranieri'],['Stagionali','stagionali'],
     ];
 
     for (const fd of state.manualFields) {
@@ -2657,7 +2984,7 @@ const App = (() => {
       } else if (fd.type === 'procedure_picker') {
         // Ripristina la selezione salvata; le checkbox vengono ri-spuntate
         // quando il picker (asincrono) finisce di caricare.
-        if (Array.isArray(val)) state.formValues[fd.id] = val;
+        if (Array.isArray(val)) { state.formValues[fd.id] = val; _ripristinaProcedure(fd.id); }
 
       } else if (fd.type === 'cap20_editor') {
         // Ripristina la bozza salvata (gruppi per area compresi): senza questo
@@ -2714,12 +3041,10 @@ const App = (() => {
     state.formValues = {};
 
     if (!fields || fields.length === 0) {
-      container.innerHTML = `
-        <div style="text-align:center;padding:40px;color:var(--gray-600)">
-          <div style="display:flex;justify-content:center;margin-bottom:10px;color:var(--success)">${ic('check_circle', 40)}</div>
-          <p style="font-weight:700;font-size:14px">Tutti i dati estratti dal JSON!</p>
-          <p style="font-size:12px;margin-top:4px">Puoi procedere direttamente con Valida e Salva.</p>
-        </div>`;
+      // Capitolo interamente compilato dal JSON: stessa pagina e stessi pulsanti degli altri capitoli
+      container.innerHTML = _sec('green', 'check', 'Già compilato dal JSON', 'Non c\'è nulla da completare', `
+        <p class="p-alert__text" style="margin:0 0 14px;line-height:1.5">Tutti i dati di questo capitolo arrivano dal file del tecnico. Puoi controllarli con l'anteprima, oppure aprire il capitolo per modificarli. Per andare avanti usa «Prossimo Capitolo» in basso.</p>
+        <button type="button" class="p-btn" onclick="App.editChapter('${escAttr(String(state.currentChapter))}')">Modifica il capitolo</button>`);
       // Svuota le pills
       const pp = document.getElementById('progress-pills');
       if (pp) pp.innerHTML = '';
@@ -2750,10 +3075,8 @@ const App = (() => {
     // Crea progress pills
     const pp = document.getElementById('progress-pills');
     if (pp) {
-      pp.innerHTML = Object.entries(sections).map(([secId, sec]) => `
-        <div class="pill" id="pill-${secId.replace('.', '_')}">
-          <span class="pill-dot"></span>${secId}
-        </div>`).join('');
+      pp.innerHTML = `<span class="p-h3 pills-label">Sezioni di questo capitolo:</span>` + Object.entries(sections).map(([secId, sec]) => `
+        <span class="p-count pill" id="pill-${secId.replace('.', '_')}">${secId}</span>`).join('');
     }
 
     // Spunta per-capitolo "Usa i dati del template" (in cima al form)
@@ -2766,7 +3089,10 @@ const App = (() => {
 
     Object.entries(sections).forEach(([secId, sec], sIdx) => {
       const secEl = document.createElement('div');
-      secEl.className = 'manual-section';
+      // Capitolo con UNA sola sezione: niente colore/bordo laterale (non c'è nulla da distinguere);
+      // il colore resta alle sotto-sezioni interne (es. Area omogenea del Cap20).
+      const _solo = Object.keys(sections).length === 1;
+      secEl.className = 'manual-section sec sec--' + (_solo ? 'neutro sec--solo' : _secStile(sec.title, sIdx).tone);
       secEl.id = `section-${secId.replace('.', '_')}`;
       secEl.style.animationDelay = `${sIdx * 50}ms`;
 
@@ -2775,13 +3101,12 @@ const App = (() => {
         f.type !== 'table' && f.type !== 'checkbox_group').length;
       const badgeText = reqCount > 0 ? `${reqCount} obbligatori` : 'opzionale';
 
+      const _st = _secStile(sec.title, sIdx);
       secEl.innerHTML = `
-        <div class="manual-section-title">
-          <span class="manual-section-icon">${sectionIcons[secId] || ic('file_text', 15)}</span>
-          <span class="manual-section-num">${secId}</span>
-          <span class="manual-section-label">${escHtml(sec.title)}</span>
-          <span class="manual-section-badge">${badgeText}</span>
-        </div>`;
+        <header class="sec__hd">
+          <span class="sec__ic">${ic(_st.icon, 16)}</span>
+          <span class="sec__tt"><b>${escHtml(sec.title)}</b></span>
+        </header>`;
 
       // Determina numero colonne (rispetta span_full: campi full-width non contano,
       // tabelle con span_full===false contano come colonne normali)
@@ -2806,7 +3131,9 @@ const App = (() => {
       });
 
       wrapper.appendChild(grid);
-      secEl.appendChild(wrapper);
+      const _bd = document.createElement('div'); _bd.className = 'sec__bd';
+      _bd.appendChild(wrapper);
+      secEl.appendChild(_bd);
 
       // Se la sezione ha il gruppo (3.6), aggiunge il gruppo-box dentro la card
       if (secId === '3.6') {
@@ -2827,12 +3154,36 @@ const App = (() => {
     }, 1200);
   }
 
+  // Icona e colore della sezione dal titolo (stessa logica a colori del Cap2); se non riconosciuto, a rotazione
+  // Un colore = un argomento. Ogni argomento ha il SUO colore, mai condiviso con un altro
+  // (DPI verde, rischi rosso, chimico arancio, gruppi viola, ...). Vedi .sec--<tono> in style.css.
+  const _TOPICS = [
+    [/da completare/,                                           'todo',   'info'],
+    [/\bdpi\b|dispositiv/,                                      'dpi',    'shield'],
+    [/segnalet/,                                                'segn',   'alert'],
+    [/chimic|sostanz|prodott|agent|cancerog|biolog|amianto|vernic|\bsds\b|schede di sicurezza/, 'chim', 'flask'],
+    [/gruppo|gruppi|lavorator|persone|personale|squadra|formazione|rls|rspp|medico|addett|soci|datore|occupanti/, 'gruppi', 'users'],
+    [/rischi|rumore|vibraz|incendio|emergenz|pericol|valutazion|classificazione/, 'rischi', 'alert'],
+    [/misure|prevenzion|protezione|prescrizion|procedur|sicurezza|strategia|eliminazione|idoneit/, 'misure', 'shield'],
+    [/attrezzatur|impiant|macchin|strument|mezzi|elettric|termic|aerauli|cantieri/, 'attr', 'tool'],
+    [/fasi|ciclo|lavorazion|process|movimentaz|movimenti/,      'fasi',   'layers'],
+    [/document|verbal|\bdata\b|\bdate\b|nomina|registro|allegat|informazioni del tecnico/, 'doc', 'file_text'],
+    [/luogh|local|sede|ambient|edific|stabil|anagraf|azienda|ditta|attivit|contesto/, 'az', 'building'],
+  ];
+  function _secTopic(titolo, icona) {
+    const t = String(titolo || '').toLowerCase().replace(/<[^>]*>/g, '');
+    for (const [re, tone, icon] of _TOPICS) if (re.test(t)) return { tone, icon };
+    return { tone: 'neutro', icon: icona || 'file_text' };
+  }
+  function _secStile(titolo) { return _secTopic(titolo); }
+
   function buildField(fd, prefill, delay) {
     const wrap = document.createElement('div');
     wrap.className = 'field-wrap';
     wrap.style.animationDelay = `${delay}ms`;
     wrap.dataset.fieldId = fd.id;
 
+    fd = { ...fd, label: String(fd.label || '').replace(/\s*\*+\s*$/, '') };   // un solo asterisco: lo mette il componente
     const labelStar = fd.required
       ? `<span class="field-required">*</span>` : '';
 
@@ -2995,6 +3346,7 @@ const App = (() => {
       wrap.style.gridColumn = '1 / -1';
       const cap4Data = (prefill[fd.id] || state.tablePrefill[fd.id] || {});
       wrap.innerHTML = buildCap4Editor(fd.id, cap4Data);
+      _loadCap4Procs(fd.id);
       setTimeout(() => initCap4Editor(fd.id, cap4Data), 0);
 
     } else if (fd.type === 'cap5_editor') {
@@ -3003,6 +3355,7 @@ const App = (() => {
       const cap5Data = (prefill[fd.id] || state.tablePrefill[fd.id] || {});
       initCap5Editor(fd.id, cap5Data);
       wrap.innerHTML = buildCap5Editor(fd.id, cap5Data);
+      _loadCap5Catalog(fd.id);
 
     } else if (fd.type === 'cap8_editor') {
       wrap.style.gridColumn = '1 / -1';
@@ -3089,15 +3442,7 @@ const App = (() => {
         wrap.innerHTML = `<div class="field-label">${escHtml(fd.label)}</div>${html}`;
         initProcedurePicker(fd.id);
         // Ripristina le procedure selezionate (bozza salvata riaperta)
-        const saved = state.formValues[fd.id];
-        if (Array.isArray(saved) && saved.length) {
-          const grid = document.getElementById(`proc-grid-${fd.id}`);
-          saved.forEach(v => {
-            const sel = (window.CSS && CSS.escape) ? CSS.escape(v) : v.replace(/"/g, '\\"');
-            const cb = grid?.querySelector(`input[value="${sel}"]`);
-            if (cb) cb.checked = true;
-          });
-        }
+        _ripristinaProcedure(fd.id);
       });
 
     } else {
@@ -3118,7 +3463,7 @@ const App = (() => {
         <div class="table-head">${headCols}<span style="flex:0 0 28px"></span></div>
         <div class="table-body" id="table-body-${id}">${initRows}</div>
         <div class="table-footer">
-          <button class="btn-add-row" onclick="App.addTableRow('${id}')">${ic('plus', 11)} Aggiungi riga</button>
+          ${_addRowH(`App.addTableRow('${id}')`, 'Aggiungi riga')}
         </div>
       </div>`;
   }
@@ -3132,7 +3477,7 @@ const App = (() => {
                      oninput="App.onTableChange('${tableId}')">`;
     }).join('');
     return `<div class="table-row">${inputs}
-      <button class="btn-remove-row" onclick="App.removeTableRow(this)">${ic('x', 12)}</button></div>`;
+      ${_rmH('App.removeTableRow(this)')}</div>`;
   }
 
   function addTableRow(tableId) {
@@ -3187,7 +3532,7 @@ const App = (() => {
   /* ── Checkbox group (gruppi omogenei) ───────────────────────────────── */
   // Feedback Sara 2026-11-02: nella §4.2 (presenza lavoratori per gruppo
   // omogeneo) lasciare SOLO Uomini/Donne da spuntare.
-  const CBG_COLS = [['Uomini', 'uomini'], ['Donne', 'donne']];
+  const CBG_COLS = [['Uomini', 'uomini'], ['Donne', 'donne'], ['Minori', 'minori'], ['Stranieri', 'stranieri'], ['Stagionali', 'stagionali']];
 
   function buildCheckboxGroup(id, preRows) {
     const COLS = CBG_COLS;
@@ -3204,7 +3549,7 @@ const App = (() => {
         </div>
         <div class="cbg-body" id="cbg-body-${id}">${initRows}</div>
         <div class="table-footer">
-          <button class="btn-add-row" onclick="App.addCbgRow('${id}')">${ic('plus', 11)} Aggiungi gruppo</button>
+          ${_addRowH(`App.addCbgRow('${id}')`, 'Aggiungi gruppo')}
         </div>
       </div>`;
   }
@@ -3222,7 +3567,7 @@ const App = (() => {
       <input type="text" placeholder="Nome gruppo…" value="${escAttr(nome)}"
              oninput="App.onCbgChange('${id}')">
       ${checks}
-      <button class="btn-remove-row" onclick="App.removeCbgRow(this, '${id}')">${ic('x', 12)}</button>
+      ${_rmH(`App.removeCbgRow(this, '${id}')`)}
     </div>`;
   }
 
@@ -3244,7 +3589,7 @@ const App = (() => {
   }
 
   function onCbgChange(id) {
-    const COLS = CBG_COLS.map(c => c[1]);   // ['uomini','donne']
+    const COLS = CBG_COLS.map(c => c[1]);
     const body = document.getElementById(`cbg-body-${id}`);
     if (!body) return;
     state.formValues[id] = [...body.querySelectorAll('.cbg-row')].map(row => {
@@ -3512,12 +3857,10 @@ const App = (() => {
       pill.classList.remove('active', 'done');
       if (reqDone === sec.req.length && sec.req.length > 0) {
         pill.classList.add('done');
-        pill.innerHTML = `<span class="pill-dot"></span>${secId}`;
-      } else if (reqDone > 0) {
-        pill.classList.add('active');
-        pill.innerHTML = `<span class="pill-dot"></span>${secId}`;
+        pill.textContent = `${secId} ✓`;
       } else {
-        pill.innerHTML = `<span class="pill-dot"></span>${secId}`;
+        if (reqDone > 0) pill.classList.add('active');
+        pill.textContent = secId;
       }
     });
   }
@@ -3619,11 +3962,12 @@ const App = (() => {
     'Calzature protettive contro il taglio da motosega (EN ISO 17249)',
     'Ghette antitaglio per motosega (EN ISO 11393-5)',
     'Protezioni antitaglio per busto e braccia (EN ISO 11393-6, secondo il dispositivo)',
-    'Imbracature anticaduta (EN 361)', 'Cordini di trattenuta e posizionamento (EN 358)',
-    'Assorbitori di energia (dissipatori) (EN 355)',
-    'Dispositivi anticaduta retrattili (EN 360)', 'Dispositivi di ancoraggio (EN 795)',
-    'Connettori (EN 362)', 'Cappello anti UV (EN 13758-2)',
+    'Dispositivi anticaduta (EN 360-1-2-3)',
+    'Cappello anti UV (EN 13758-2)',
     'Abbigliamento anti UV (EN 13758-2)',
+    'Creme protettive per raggi UV',
+    'Giubbotto di salvataggio (EN 12402)',
+    'Cuffia TNT',
   ];
 
   // Lista schede in JS (speculare alla lista Python)
@@ -3688,17 +4032,40 @@ const App = (() => {
     // non si perde (feedback Marco 2026-11-13). Stato per-cliente.
     const simp = !!(state.currentClient && state.currentClient.cap2_semplificato);
     const toggle = `
-      <label class="cap2-simp-toggle" title="Usa il Capitolo 2 nella variante per ristoranti, negozi e uffici (schede §3 senza compressori e carrelli elevatori)">
-        <input type="checkbox" ${simp ? 'checked' : ''}
-               onchange="App.onToggleCap2Semplificato(this.checked)">
-        <span><b>Capitolo 2 semplificato</b> — ristoranti / negozi / uffici
-          <small>schede §3 senza compressori e carrelli elevatori</small></span>
-      </label>`;
+      <div class="p-row cap2-simp-toggle" title="Usa il Capitolo 2 nella variante per ristoranti, negozi e uffici (schede §3 senza compressori e carrelli elevatori)">
+        <div class="p-row__text"><b>Capitolo 2 semplificato</b> — ristoranti / negozi / uffici
+          <span class="p-row__note">schede §3 senza compressori e carrelli elevatori</span></div>
+        <div class="p-row__control">${_segSiNo(simp, 'App.onToggleCap2Semplificato(true)', 'App.onToggleCap2Semplificato(false)', { sm: true, id: 'cap2-simp-seg', label: 'Capitolo 2 semplificato' })}</div>
+      </div>`;
     if (!gruppi || gruppi.length === 0) {
       return toggle + `<div class="cap2-no-data">Nessun gruppo omogeneo trovato nel JSON.</div>`;
     }
     return toggle + gruppi.map((g, gi) => buildCap2Group(fieldId, g, gi)).join('');
   }
+
+  // Sezione con icona e colore (tone: blue | green | amber | red) — per capitoli lunghi (Cap2, Cap14…)
+  function _sec(tone, icon, title, hint, body) {
+    ({ tone, icon } = _secTopic(title, icon));
+    return `<section class="sec sec--${tone}">
+      <header class="sec__hd">
+        <span class="sec__ic">${ic(icon, 16)}</span>
+        <span class="sec__tt"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</span>
+      </header>
+      <div class="sec__bd">${body}</div>
+    </section>`;
+  }
+
+  // Apertura/chiusura di una sezione colorata quando il contenuto è già scritto in linea
+  function _secOpen(tone, icon, title, hint) {
+    ({ tone, icon } = _secTopic(title, icon));
+    return `<section class="sec sec--${tone}">
+      <header class="sec__hd">
+        <span class="sec__ic">${ic(icon, 16)}</span>
+        <span class="sec__tt"><b>${title}</b>${hint ? `<small>${hint}</small>` : ''}</span>
+      </header>
+      <div class="sec__bd">`;
+  }
+  function _secClose() { return '</div></section>'; }
 
   function buildCap2Group(fieldId, g, gi) {
     const gid = `cap2-g${gi}`;
@@ -3750,70 +4117,77 @@ const App = (() => {
         <span class="cap2-toggle-icon" style="margin-left:auto">${ic(gi === 0 ? 'chevron_up' : 'chevron_down',13)}</span>
       </div>
       <div class="cap2-accordion-body${gi === 0 ? ' open' : ''}" id="${gid}-body">
-        <div class="cap2-section-label">Denominazione e descrizione</div>
-        <div class="cap2-row-2col">
-          <div>
+        ${_sec('blue', 'building', 'Gruppo e attività', 'Come si chiama il gruppo e che lavoro svolge', `
+          <div style="margin-bottom:10px">
             <label class="field-label">Nome gruppo</label>
             <input class="field-input" type="text" value="${escAttr(g.nome||'')}"
               oninput="App.onCap2FieldChange('${fieldId}',${gi},'nome',this.value)">
           </div>
           <div>
-            <label class="field-label">Attrezzature</label>
-            ${buildCap2List(fieldId, gi, 'attrezzature_text', g.attrezzature || [], 'es. Trapano')}
+            <label class="field-label">Descrizione sintetica delle fasi</label>
+            <textarea class="field-textarea" rows="4"
+              oninput="App.onCap2FieldChange('${fieldId}',${gi},'descrizione',this.value)"
+              >${escHtml(g.descrizione||'')}</textarea>
+          </div>`)}
+
+        ${_sec('green', 'tool', 'Attrezzature e impianti', 'Cosa usa il gruppo per lavorare', `
+          <div class="cap2-row-2col">
+            <div>
+              <label class="field-label">Attrezzature</label>
+              ${buildCap2List(fieldId, gi, 'attrezzature_text', g.attrezzature || [], 'es. Trapano')}
+            </div>
+            <div>
+              <label class="field-label">Impianti presenti <span class="cap2-derived-tag">precompilati</span></label>
+              ${buildCap2List(fieldId, gi, 'impianti_text', g.impianti || [], 'es. Impianto elettrico')}
+            </div>
           </div>
-        </div>
-        <div style="margin-bottom:10px">
-          <label class="field-label">Descrizione sintetica delle fasi</label>
-          <textarea class="field-textarea" rows="4"
-            oninput="App.onCap2FieldChange('${fieldId}',${gi},'descrizione',this.value)"
-            >${escHtml(g.descrizione||'')}</textarea>
-        </div>
-        <div style="margin-bottom:10px">
-          <label class="field-label">Impianti presenti <span class="cap2-derived-tag">precompilati</span></label>
-          ${buildCap2List(fieldId, gi, 'impianti_text', g.impianti || [], 'es. Impianto elettrico')}
-          <div class="cap2-derived-note">Precompilati dalla sezione <b>Impianti</b> (elettrico/termico/aeraulico): puoi modificarli qui.</div>
-        </div>
-        <div style="margin-bottom:10px">
+          <div class="cap2-derived-note">Gli impianti arrivano dalla sezione <b>Impianti</b>: puoi modificarli qui.</div>`)}
+
+        ${_sec('amber', 'flask', 'Sostanze pericolose', 'Prodotti chimici, agenti cancerogeni e biologici', `
           <label class="field-label">Prodotti chimici <span class="cap2-derived-tag">precompilati</span></label>
           ${buildCap2List(fieldId, gi, 'chimici_text', g.prodotti_chimici || [], 'es. Detergente')}
-          <div class="cap2-derived-note">Vengono riportati automaticamente gli stessi agenti chimici del <b>Cap.14</b>; puoi comunque <b>aggiungerne altri a mano</b>. Le aggiunte manuali vengono mantenute.</div>
-        </div>
-        <div class="cap2-row-2col" style="margin-bottom:10px">
-          <div>
-            <label class="field-label">Agenti cancerogeni <span class="cap2-derived-tag">lascia vuoto se non presenti</span></label>
-            ${buildCap2List(fieldId, gi, 'agenti_cancerogeni_text', g.agenti_cancerogeni || [], 'es. Polvere di legno duro')}
-          </div>
-          <div>
-            <label class="field-label">Agenti biologici <span class="cap2-derived-tag">lascia vuoto se non presenti</span></label>
-            ${buildCap2List(fieldId, gi, 'agenti_biologici_text', g.agenti_biologici || [], 'es. Legionella')}
-          </div>
-        </div>
+          <div class="cap2-derived-note">Sono gli stessi del <b>Cap.14</b>; puoi aggiungerne altri a mano.</div>
+          <div class="cap2-row-2col" style="margin-top:12px">
+            <div>
+              <label class="field-label">Agenti cancerogeni <span class="cap2-derived-tag">vuoto se non presenti</span></label>
+              ${buildCap2List(fieldId, gi, 'agenti_cancerogeni_text', g.agenti_cancerogeni || [], 'es. Polvere di legno duro')}
+            </div>
+            <div>
+              <label class="field-label">Agenti biologici <span class="cap2-derived-tag">vuoto se non presenti</span></label>
+              ${buildCap2List(fieldId, gi, 'agenti_biologici_text', g.agenti_biologici || [], 'es. Legionella')}
+            </div>
+          </div>`)}
 
-        <div class="cap2-section-label">Fasi di lavoro</div>
-        <div class="cap2-fasi-body" id="${gid}-fasi">${fasiHtml}</div>
-        <button class="btn-add-row" style="margin-bottom:16px"
-          onclick="App.addCap2Fase('${fieldId}',${gi})">
-          ${ic('plus',11)} Aggiungi fase
-        </button>
+        ${_sec('blue', 'layers', 'Fasi di lavoro', 'Le attività svolte, una dopo l\'altra; per ogni fase puoi scegliere i DPI', `
+          <div class="cap2-fasi-body" id="${gid}-fasi">${fasiHtml}</div>
+          <div class="sec__actions">
+            ${_addRowH(`App.addCap2Fase('${fieldId}',${gi})`, 'Aggiungi fase')}
+            <button class="btn-add-row"
+              title="Crea una fase per ogni titolo (riga breve senza punto finale) della descrizione sintetica"
+              onclick="App.importaFasiDaDescrizione('${fieldId}',${gi})">
+              Prendi i titoli dalla descrizione
+            </button>
+          </div>`)}
 
-        <details class="dpi-details" style="margin-top:8px">
-          <summary class="dpi-summary">DPI — Dispositivi di Protezione Individuale <span class="dpi-hint">(clicca per aprire)</span></summary>
-          <input class="dpi-search" placeholder="Cerca DPI…" oninput="App.filterDpi(this)">
-          <div class="cap2-dpi-checks" id="${gid}-dpi">${dpiGroupChecks}</div>
-        </details>
+        ${_sec('green', 'shield', 'DPI del gruppo', 'Dispositivi di protezione individuale validi per tutto il gruppo', `
+          <details class="dpi-details">
+            <summary class="dpi-summary">Scegli i DPI <span class="dpi-hint">(clicca per aprire)</span></summary>
+            <input class="dpi-search" placeholder="Cerca DPI…" oninput="App.filterDpi(this)">
+            <div class="cap2-dpi-checks" id="${gid}-dpi">${dpiGroupChecks}</div>
+          </details>`)}
 
-        <div class="cap2-section-label">Matrice Valutazione Rischi (P × D) — <strong>${nome}</strong></div>
-        <div style="overflow-x:auto">
-          <table class="risk-matrix">
-            <thead><tr>
-              <th style="width:36px">N.</th>
-              <th style="text-align:left">Rischio</th>
-              <th>P &nbsp;×&nbsp; D</th>
-              <th style="width:60px">R</th>
-            </tr></thead>
-            <tbody>${schedeHtml}</tbody>
-          </table>
-        </div>
+        ${_sec('red', 'alert', 'Valutazione dei rischi', `Probabilità (P) × Danno (D) per «${nome}»`, `
+          <div style="overflow-x:auto">
+            <table class="risk-matrix">
+              <thead><tr>
+                <th style="width:36px">N.</th>
+                <th style="text-align:left">Rischio</th>
+                <th>P &nbsp;×&nbsp; D</th>
+                <th style="width:60px">R</th>
+              </tr></thead>
+              <tbody>${schedeHtml}</tbody>
+            </table>
+          </div>`)}
       </div>
     </div>`;
   }
@@ -3841,7 +4215,7 @@ const App = (() => {
         <span class="cap2-fase-num">Fase ${fi + 1}</span>
         <input class="field-input" type="text" placeholder="Nome fase / attività…"
           value="${faseName}" style="flex:1">
-        <button class="btn-remove-row" onclick="App.removeCap2Fase(this)">${ic('x',12)}</button>
+        ${_rmH('App.removeCap2Fase(this)', 'Elimina fase')}
       </div>
       <div class="cap2-fase-dpi">
         <details class="dpi-details">
@@ -3912,8 +4286,7 @@ const App = (() => {
       <input class="field-input cap2-list-in" type="text" value="${escAttr(val || '')}"
         placeholder="${escAttr(ph || '')}"
         oninput="App.onCap2ListSync('${fieldId}',${gi},'${textKey}')">
-      <button type="button" class="cap2-list-del" title="Rimuovi"
-        onclick="App.onCap2ListRemove(this,'${fieldId}',${gi},'${textKey}')">${ic('x', 12)}</button>
+      ${_rmH(`App.onCap2ListRemove(this,'${fieldId}',${gi},'${textKey}')`, 'Rimuovi')}
     </div>`;
   }
 
@@ -3923,10 +4296,7 @@ const App = (() => {
     const rows = list.map(v => _cap2ListRow(fieldId, gi, textKey, v, ph)).join('');
     return `<div class="cap2-list" id="${cid}">
       ${rows}
-      <button type="button" class="cap2-list-add"
-        onclick="App.onCap2ListAdd('${fieldId}',${gi},'${textKey}','${escAttr(ph || '')}')">
-        ${ic('plus', 11)} Aggiungi
-      </button>
+      ${_addRowH(`App.onCap2ListAdd('${fieldId}',${gi},'${textKey}','${escAttr(ph || '')}')`, 'Aggiungi')}
     </div>`;
   }
 
@@ -3941,7 +4311,7 @@ const App = (() => {
   function onCap2ListAdd(fieldId, gi, textKey, ph) {
     const box = document.getElementById(`cap2list-${gi}-${textKey}`);
     if (!box) return;
-    const addBtn = box.querySelector('.cap2-list-add');
+    const addBtn = box.querySelector('.p-add-row');
     const tmp = document.createElement('div');
     tmp.innerHTML = _cap2ListRow(fieldId, gi, textKey, '', ph);
     box.insertBefore(tmp.firstElementChild, addBtn);
@@ -4011,6 +4381,41 @@ const App = (() => {
     }
   }
 
+  // Titoli delle fasi presi dalla descrizione sintetica: ogni riga breve (≤ 90 caratteri, senza
+  // punto finale) diventa una fase, così il titolo si scrive una volta sola.
+  function importaFasiDaDescrizione(fieldId, gi) {
+    _ensureCap2State(fieldId, gi);
+    const g = state.formValues[fieldId].gruppi[gi];
+    const titoli = String(g.descrizione || '').split(/\r?\n/).map(s => s.trim())
+      .filter(s => s && s.length <= 90 && !/[.;:]$/.test(s));
+    if (!titoli.length) { toast('Nella descrizione non ci sono righe-titolo (una per riga, brevi, senza punto finale).', 'info', 5000); return; }
+    if (!g.fasi) g.fasi = [];
+    const esistenti = new Set(g.fasi.map(f => String(f.fase || '').trim().toLowerCase()));
+    const container = document.getElementById(`cap2-g${gi}-fasi`);
+    let n = 0;
+    titoli.forEach(t => {
+      if (esistenti.has(t.toLowerCase())) return;
+      // riusa una fase vuota se presente, altrimenti ne aggiunge una
+      const vuota = g.fasi.findIndex(f => !String(f.fase || '').trim());
+      if (vuota >= 0) {
+        g.fasi[vuota].fase = t;
+        const inp = container && container.querySelectorAll('.cap2-fase-row')[vuota]?.querySelector('input[type=text]');
+        if (inp) inp.value = t;
+      } else {
+        const fi = g.fasi.length;
+        g.fasi.push({ fase: t });
+        if (container) {
+          const div = document.createElement('div');
+          div.innerHTML = buildFaseRow(`cap2-g${gi}`, fi, { fase: t });
+          container.appendChild(div.firstElementChild);
+        }
+      }
+      esistenti.add(t.toLowerCase()); n++;
+    });
+    if (container) _renumberCap2Fasi(container);
+    toast(n ? `${n} fase/i aggiunta/e dalla descrizione` : 'Le fasi della descrizione ci sono già', n ? 'success' : 'info', 3500);
+  }
+
   function removeCap2Fase(btn) {
     const row = btn.closest('.cap2-fase-row');
     if (!row) return;
@@ -4057,10 +4462,10 @@ const App = (() => {
   function buildCap3Editor(fieldId, locali) {
     if (!locali || locali.length === 0) {
       return `<div class="cap2-no-data">Nessun luogo di lavoro trovato nel file JSON.</div>
-        <button class="cap3-add-btn" onclick="App.onCap3AddManual('${fieldId}')">${ic('plus',13)} Aggiungi luogo manualmente</button>`;
+        ${_addBlockH(`App.onCap3AddManual('${fieldId}')`, 'Aggiungi luogo manualmente')}`;
     }
     return locali.map((loc, li) => buildCap3Locale(fieldId, loc, li)).join('')
-      + `<button class="cap3-add-btn" onclick="App.onCap3AddLocale('${fieldId}')">${ic('plus',13)} Aggiungi locale</button>`;
+      + _addBlockH(`App.onCap3AddLocale('${fieldId}')`, 'Aggiungi locale');
   }
 
   function _c3Rebuild(fieldId) {
@@ -4115,10 +4520,10 @@ const App = (() => {
     const dBtns = [1,2,3,4].map(v =>
       `<button class="risk-btn${dv===v?' active':''}" onclick="App.onCap3RischioChange('${fieldId}',${li},${ri},'d',${v})" data-v="${v}">${v}</button>`).join('');
     const presToggle = optional ? `
-        <div class="cap3-pres-toggle">
-          <button class="cap3-pres-btn${presente?' on':''}" onclick="App.onCap3PresenteToggle('${fieldId}',${li},${ri},true)">Presente</button>
-          <button class="cap3-pres-btn${!presente?' off':''}" onclick="App.onCap3PresenteToggle('${fieldId}',${li},${ri},false)">Non presente</button>
-        </div>` : '';
+        <div class="cap3-pres-toggle">${_segHtml([
+          { label: 'Presente', pressed: !!presente, onclick: `App.onCap3PresenteToggle('${fieldId}',${li},${ri},true)` },
+          { label: 'Non presente', pressed: !presente, onclick: `App.onCap3PresenteToggle('${fieldId}',${li},${ri},false)` }],
+          { sm: true, label: 'Presenza' })}</div>` : '';
     const pdBlock = (!optional || presente) ? `
           <div class="risk-pd-group">
             <span class="risk-pd-label">P</span>
@@ -4154,7 +4559,7 @@ const App = (() => {
         <button class="cap3-rm-btn" onclick="event.stopPropagation();App.onCap3RemoveLocale('${fieldId}',${li})" title="Rimuovi locale">✕</button>
       </div>
       <div class="cap2-accordion-body${li === 0 ? ' open' : ''}" id="${lid}-body">
-        <div class="cap2-section-label">Dati locale</div>
+        ${_secOpen('blue', 'building', 'Dati del locale', 'Nome, caratteristiche, descrizione e superficie')}
         <div class="cap2-row-2col" style="margin-bottom:10px">
           <div>
             <label class="field-label">Nome locale</label>
@@ -4187,7 +4592,8 @@ const App = (() => {
           </div>
         </div>
 
-        <div class="cap2-section-label">Valutazione Rischi Allegato IV — <strong>${nome}</strong></div>
+        ${_secClose()}
+        ${_secOpen('red', 'alert', 'Valutazione rischi Allegato IV', `Probabilità (P) × Danno (D) per «${nome}»`)}
         <div style="overflow-x:auto">
           <table class="risk-matrix">
             <thead>
@@ -4201,6 +4607,7 @@ const App = (() => {
             <tbody>${rischiHtml}</tbody>
           </table>
         </div>
+        ${_secClose()}
       </div>
     </div>`;
   }
@@ -4349,6 +4756,16 @@ const App = (() => {
     if (!Array.isArray(state.formValues[fieldId])) state.formValues[fieldId] = [];
   }
 
+  // Ri-spunta le procedure salvate. Va chiamata sia a fine caricamento dell'elenco sia
+  // quando la bozza viene applicata: i due momenti possono arrivare in qualunque ordine.
+  function _ripristinaProcedure(fieldId) {
+    const saved = state.formValues[fieldId];
+    const grid = document.getElementById(`proc-grid-${fieldId}`);
+    if (!grid || !Array.isArray(saved)) return;
+    const sel = new Set(saved);
+    grid.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.checked = sel.has(cb.value); });
+  }
+
   function onProcedureChange(fieldId) {
     const grid = document.getElementById(`proc-grid-${fieldId}`);
     if (!grid) return;
@@ -4366,89 +4783,152 @@ const App = (() => {
 
   function _cap4AttrRowsHtml(fieldId) {
     return _cap4AttrList(fieldId).map((a, i) => {
-      const ce = a.ce || 'Sì';
-      const anteCe = a.ante_ce || 'No';
       const incl = a.selezionata !== false;
       const nome = a.nome || '';
-      return `<tr data-cap4-row="${i}" data-nome="${escAttr(nome.toLowerCase())}">
-        <td style="text-align:center">
-          <input type="checkbox" class="cap4-attr-incl" ${incl ? 'checked' : ''}
-            title="Includi nel DVR"
-            onchange="App.onCap4AttrInclude('${fieldId}',${i},this.checked)"></td>
-        <td style="text-align:center;color:var(--gray-600);font-size:11px">${a.ref || (i + 1)}</td>
-        <td style="font-size:12px">${escHtml(nome)}</td>
-        <td style="text-align:center">
-          <div style="display:inline-flex;gap:4px">
-            <button id="cap4-${fieldId}-${i}-ce-si"
-              class="cap5-sino-btn cap5-sino-sm${ce==='Sì'?' cap5-sino-si':''}"
-              onclick="App.onCap4AttrChange('${fieldId}',${i},'ce','Sì')">Sì</button>
-            <button id="cap4-${fieldId}-${i}-ce-no"
-              class="cap5-sino-btn cap5-sino-sm${ce!=='Sì'?' cap5-sino-no':''}"
-              onclick="App.onCap4AttrChange('${fieldId}',${i},'ce','No')">No</button>
-          </div>
-        </td>
-        <td style="text-align:center">
-          <div style="display:inline-flex;gap:4px">
-            <button id="cap4-${fieldId}-${i}-ante_ce-si"
-              class="cap5-sino-btn cap5-sino-sm${anteCe==='Sì'?' cap5-sino-si':''}"
-              onclick="App.onCap4AttrChange('${fieldId}',${i},'ante_ce','Sì')">Sì</button>
-            <button id="cap4-${fieldId}-${i}-ante_ce-no"
-              class="cap5-sino-btn cap5-sino-sm${anteCe!=='Sì'?' cap5-sino-no':''}"
-              onclick="App.onCap4AttrChange('${fieldId}',${i},'ante_ce','No')">No</button>
-          </div>
-        </td>
-        <td style="text-align:center">
-          <button class="cap4-attr-del" title="Rimuovi"
-            onclick="App.onCap4AttrRemove('${fieldId}',${i})">✕</button>
-        </td>
-      </tr>`;
+      return `<div class="cap4-card${incl ? '' : ' off'}" data-cap4-row="${i}" data-nome="${escAttr(nome.toLowerCase())}">
+        <div class="cap4-card__hd">
+          <label class="cap4-incl" title="Includi nel DVR">
+            <input type="checkbox" class="cap4-attr-incl" ${incl ? 'checked' : ''}
+              onchange="App.onCap4AttrInclude('${fieldId}',${i},this.checked)">
+            <span class="cap4-incl__box"></span>
+          </label>
+          <span class="cap4-card__ref">${a.ref || (i + 1)}</span>
+          <span class="cap4-card__nome">${escHtml(nome)}</span>
+          ${_rmH(`App.onCap4AttrRemove('${fieldId}',${i})`, 'Rimuovi')}
+        </div>
+        <div class="cap4-proc" id="cap4-proc-${fieldId}-${i}" data-cap4-sub="${i}">${_cap4ProcInner(fieldId, i)}</div>
+      </div>`;
     }).join('');
+  }
+
+  // ── Scheda/procedura d'uso di ogni attrezzatura (stessa modalità del Cap14) ──
+  // Il suggerimento è la procedura del catalogo (cartella «Procedure utilizzo attrezzature»)
+  // col nome più simile. Si include con la spunta, oppure se ne cerca un'altra.
+  function _cap4ProcCat() {
+    return (state.cap4Procs || []).map((f, k) => ({ nome: f.replace(/\.docx$/i, '').trim(), file: f, k }));
+  }
+  function _cap4ProcInner(fieldId, i) {
+    const a = _cap4AttrList(fieldId)[i]; if (!a) return '';
+    const cat = _cap4ProcCat();
+    const m = cat.length ? _c14Match(a.nome || '', cat) : null;
+    const has = !!a.procedura;
+    const cur = has ? a.procedura.replace(/\.docx$/i, '') : (m ? m.nome : (state.cap4Procs ? 'nessuna procedura corrispondente' : '…'));
+    const dis = (!m && !has) ? ' disabled' : '';
+    return `<label class="cap14-prod-use" title="Allega al documento la procedura d'uso di questa attrezzatura">
+        <input type="checkbox" ${has ? 'checked' : ''}${dis} onchange="App.onCap4ProcUse('${fieldId}',${i},this.checked)">
+        <span class="cap14-prod-scheda-lbl">${ic('file_text', 12)} Scheda/procedura nel documento:</span>
+        <b class="cap14-prod-scheda-cur${has ? ' set' : ''}">${escHtml(cur)}</b></label>
+      <input class="cap14-prod-schedasearch field-input" placeholder="Cerca un'altra procedura…"
+        oninput="App.onCap4ProcSearch('${fieldId}',${i},this.value)">
+      <div class="cap14-sr" id="cap4-procsr-${fieldId}-${i}"></div>`;
+  }
+  function _cap4ProcRefresh(fieldId, i) {
+    const el = document.getElementById(`cap4-proc-${fieldId}-${i}`);
+    if (el) el.innerHTML = _cap4ProcInner(fieldId, i);
+    saveChapterDraft();
+  }
+  function onCap4ProcUse(fieldId, i, checked) {
+    const a = _cap4AttrList(fieldId)[i]; if (!a) return;
+    if (checked) {
+      const m = _c14Match(a.nome || '', _cap4ProcCat());
+      if (m) a.procedura = m.file;
+    } else a.procedura = '';
+    _cap4ProcRefresh(fieldId, i);
+  }
+  function onCap4ProcSearch(fieldId, i, q) {
+    const box = document.getElementById(`cap4-procsr-${fieldId}-${i}`); if (!box) return;
+    const t = _c14Tokens(q);
+    if (!t.length) { box.innerHTML = ''; return; }
+    const hits = _cap4ProcCat().filter(c => { const n = _c14Norm(c.nome); return t.every(x => n.includes(x)); }).slice(0, 8);
+    box.innerHTML = hits.length
+      ? hits.map(c => `<button type="button" class="cap14-sr-item" onclick="App.onCap4ProcPick('${fieldId}',${i},${c.k})">${escHtml(c.nome)}</button>`).join('')
+      : '<span class="cap14-empty">Nessuna procedura trovata.</span>';
+  }
+  function onCap4ProcPick(fieldId, i, k) {
+    const a = _cap4AttrList(fieldId)[i], f = (state.cap4Procs || [])[k];
+    if (!a || !f) return;
+    a.procedura = f; _cap4ProcRefresh(fieldId, i);
+  }
+  function onCap4ProcAllSuggested(fieldId) {
+    const cat = _cap4ProcCat(); let n = 0;
+    _cap4AttrList(fieldId).forEach(a => {
+      if (a.selezionata === false || a.procedura) return;
+      const m = _c14Match(a.nome || '', cat); if (m) { a.procedura = m.file; n++; }
+    });
+    saveChapterDraft(); _rerenderCap4Attr(fieldId);
+    toast(n ? `Procedure suggerite aggiunte: ${n}` : 'Nessuna nuova procedura da aggiungere', n ? 'success' : 'info', 2200);
+  }
+  async function _loadCap4Procs(fieldId) {
+    if (!state.cap4Procs) {
+      try { state.cap4Procs = await call('get_procedure_list_cap4') || []; } catch (e) { state.cap4Procs = []; }
+      _rerenderCap4Attr(fieldId);
+    }
   }
 
   function _cap4AttrSectionHtml(fieldId) {
     const arr = _cap4AttrList(fieldId);
     const table = arr.length === 0
       ? `<div class="cap2-no-data">Nessuna attrezzatura. Aggiungine una qui sotto.</div>`
-      : `<div style="overflow-x:auto">
-          <table class="risk-matrix">
-            <thead><tr>
-              <th style="width:60px">Includi</th>
-              <th style="width:56px">Rif.</th>
-              <th>Nome Attrezzatura / DPI</th>
-              <th style="width:70px">CE</th>
-              <th style="width:80px">Ante-CE</th>
-              <th style="width:44px"></th>
-            </tr></thead>
-            <tbody>${_cap4AttrRowsHtml(fieldId)}</tbody>
-          </table>
-        </div>`;
+      : `<div class="cap4-attr-tablewrap cap4-cards">${_cap4AttrRowsHtml(fieldId)}</div>`;
     return `
       <div class="cap4-attr-bar">
-        <input type="text" class="field-input cap4-attr-search"
-               placeholder="Cerca attrezzatura…"
-               oninput="App.onCap4AttrFilter('${fieldId}', this.value)">
+        <button type="button" class="p-btn p-btn--sm" onclick="App.onCap4ProcAllSuggested('${fieldId}')"
+                title="Per ogni attrezzatura inclusa, allega la procedura suggerita">Allega tutte le procedure suggerite</button>
+      </div>
+      <p class="cap14-note" id="cap4-attr-sum-${fieldId}">${_cap4AttrSummary(fieldId)}</p>
+      <div class="cap4-attr-bar">
         <input type="text" class="field-input cap4-attr-new" id="cap4-attr-new-${fieldId}"
                placeholder="Aggiungi attrezzatura…"
                onkeydown="if(event.key==='Enter'){event.preventDefault();App.onCap4AttrAdd('${fieldId}')}">
-        <button type="button" class="btn btn-outline cap4-attr-addbtn"
-                onclick="App.onCap4AttrAdd('${fieldId}')">+ Aggiungi</button>
+        ${_addRowH(`App.onCap4AttrAdd('${fieldId}')`, 'Aggiungi')}
       </div>
       ${table}`;
+  }
+
+  function _cap4AttrSummary(fieldId) {
+    const arr = _cap4AttrList(fieldId);
+    const n = arr.filter(a => a.selezionata !== false).length;
+    return `Nell'elenco: <b>${arr.length}</b> attrezzature · incluse nel DVR: <b>${n}</b>. Le attrezzature arrivano dal Cap. 2: togli la spunta per escluderne una, oppure aggiungine una nuova.`;
+  }
+
+  // Elenco mostrato solo su richiesta: con testo cercato → le corrispondenti; altrimenti, se attivo
+  // «Mostra le incluse» → solo quelle incluse; altrimenti nessuna riga (elenco sintetico).
+  function _cap4AttrApply(fieldId) {
+    const wrap = document.getElementById(`cap4-attr-wrap-${fieldId}`);
+    if (!wrap) return;
+    const needle = (wrap.dataset.q || '').trim().toLowerCase();
+    const showIncl = wrap.dataset.incl === '1';
+    let vis = 0;
+    wrap.querySelectorAll('[data-cap4-row]').forEach(tr => {
+      const nome = tr.getAttribute('data-nome') || '';
+      const incl = tr.querySelector('.cap4-attr-incl')?.checked;
+      const ok = needle ? nome.includes(needle) : (!showIncl || incl);
+      tr.style.display = ok ? '' : 'none';
+      if (ok) vis++;
+    });
+    const sum = document.getElementById(`cap4-attr-sum-${fieldId}`);
+    if (sum) sum.innerHTML = _cap4AttrSummary(fieldId) + (needle && !vis ? ' <b>Nessuna attrezzatura trovata.</b>' : '');
+    const bt = document.getElementById(`cap4-attr-showincl-${fieldId}`);
+    if (bt) bt.textContent = showIncl ? 'Mostra tutte' : 'Mostra solo le incluse';
   }
 
   function onCap4AttrFilter(fieldId, q) {
     const wrap = document.getElementById(`cap4-attr-wrap-${fieldId}`);
     if (!wrap) return;
-    const needle = (q || '').trim().toLowerCase();
-    wrap.querySelectorAll('tr[data-cap4-row]').forEach(tr => {
-      const nome = tr.getAttribute('data-nome') || '';
-      tr.style.display = (!needle || nome.includes(needle)) ? '' : 'none';
-    });
+    wrap.dataset.q = q || '';
+    _cap4AttrApply(fieldId);
+  }
+
+  function onCap4AttrShowIncl(fieldId) {
+    const wrap = document.getElementById(`cap4-attr-wrap-${fieldId}`);
+    if (!wrap) return;
+    wrap.dataset.incl = wrap.dataset.incl === '1' ? '0' : '1';
+    _cap4AttrApply(fieldId);
   }
 
   function _rerenderCap4Attr(fieldId) {
     const wrap = document.getElementById(`cap4-attr-wrap-${fieldId}`);
-    if (wrap) wrap.innerHTML = _cap4AttrSectionHtml(fieldId);
+    if (wrap) { wrap.innerHTML = _cap4AttrSectionHtml(fieldId); _cap4AttrApply(fieldId); }
   }
 
   function onCap4AttrAdd(fieldId) {
@@ -4477,6 +4957,180 @@ const App = (() => {
     _rerenderCap4Attr(fieldId);
   }
 
+
+  /* ── Cap4 · sezione IMPIANTI (elettrico / termico / aeraulico) ─────────────
+     Valori preselezionati dal JSON di Presidia App (chiavi nuove, con ripiego sulle
+     vecchie): ogni riga Sì/No è «Sì» se il JSON la indica, altrimenti «No», e il
+     tecnico può cambiarla. «È soggetto» = almeno una riga «Sì». Alimenta il Word
+     §4.1.2–§4.2 (elettrico), §5 (termico), §6 (aeraulico). */
+  const CAP4_RIGHE = {
+    progetto_el: [['sup_200','Superficie superiore a 200 mq'],['pot_6kw','Potenza impegnata superiore a 6 kW (dopo il 27/03/2008)'],
+      ['uso_medico','Locale adibito ad uso medico (diversi da Gruppo 0)'],['norm_cei','Luogo con specifica norma CEI'],
+      ['rischio_incendio','Luogo a maggior rischio in caso di incendio']],
+    terra: [['uso_medico','Locale adibito ad uso medico (diversi da Gruppo 0)'],['rischio_incendio','Luogo a maggior rischio in caso di incendio'],
+      ['cantiere_temp','Cantiere edile temporaneo o mobile'],['esplosione','Luogo soggetto a rischio di esplosione']],
+    atmos: [['vol_200','Volumetria superiore a 200 metri cubi'],['esplosione','Struttura con rischio di esplosione'],
+      ['guasto','Struttura in cui un guasto di un impianto interno può provocare un immediato pericolo']],
+    progetto_term: [['gas_50kw','Potenza termica impianto gas superiore a 50 kW'],['clim_46kw','Impianto di climatizzazione superiore a 40000 frigorie/ora'],
+      ['camini_ramif','Presenza di camini ramificati']],
+    tipologia: [['ordinario','Impianto ordinario'],['umidif_suppl','Impianto con umidificazione supplementare'],
+      ['clima_elevata','Impianto sito in area con clima a umidità elevata'],['fonti_esterne','Presenza di fonti di inquinamento esterne significative']],
+    interventi: [['uta','Unità di trattamento dell\'aria (UTA)'],['condotte','Condotte'],['terminali','Terminali di mandata'],
+      ['torri','Torri'],['microbiologico','Monitoraggio microbiologico dell\'impianto']],
+  };
+
+  function _cap4Imp(fieldId) {
+    const fv = state.formValues[fieldId] || (state.formValues[fieldId] = {});
+    return fv.impianti_sez || (fv.impianti_sez = { elettrico: {}, termico: {}, aeraulico: {} });
+  }
+  function _cap4ImpGet(fieldId, path) {
+    return path.split('.').reduce((o, k) => (o == null ? o : o[k]), _cap4Imp(fieldId));
+  }
+  function _cap4SoggettoTxt(fieldId, path, si, no) {
+    const o = _cap4ImpGet(fieldId, path) || {};
+    return Object.values(o).some(v => v === 'Sì') ? si : no;
+  }
+  function _cap4ImpSiNo(fieldId, path) {
+    const v = _cap4ImpGet(fieldId, path) === 'Sì';
+    const f = (val) => `App.onCap4Imp('${fieldId}','${path}','${val}',this)`;
+    return _segHtml([{ label: 'Sì', pressed: v, onclick: f('Sì') }, { label: 'No', pressed: !v, onclick: f('No') }], { sm: true, label: path });
+  }
+  function _cap4ImpScelta(fieldId, path, a, b, valA, valB) {
+    const v = _cap4ImpGet(fieldId, path);
+    const f = (val) => `App.onCap4Imp('${fieldId}','${path}','${val}',this)`;
+    return _segHtml([{ label: a, pressed: v === valA, onclick: f(valA) }, { label: b, pressed: v !== valA, onclick: f(valB) }], { sm: true, label: path });
+  }
+  function _cap4ImpRighe(fieldId, base, chiave) {
+    return CAP4_RIGHE[chiave].map(([cod, et]) => `
+      <div class="p-row"><div class="p-row__text">${escHtml(et)}</div>
+        <div class="p-row__control">${_cap4ImpSiNo(fieldId, base + '.' + cod)}</div></div>`).join('');
+  }
+  function _cap4ImpTesto(fieldId, path, label, ph) {
+    return `<div class="cap4-isp-row"><label class="cap4-isp-lbl">${label}</label>
+      <input class="field-input" type="text" id="cap4i-${fieldId}-${path.replace(/\./g, '-')}" value="${escAttr(_cap4ImpGet(fieldId, path) || '')}" placeholder="${escAttr(ph || '')}"
+        onchange="App.onCap4Imp('${fieldId}','${path}',this.value)"></div>`;
+  }
+  // Messa a terra: se almeno una riga è «Sì» la verifica è ogni 2 anni, altrimenti ogni 5.
+  function _cap4TerraAnni(fieldId) {
+    const o = _cap4ImpGet(fieldId, 'elettrico.terra') || {};
+    return Object.values(o).some(v => v === 'Sì') ? 2 : 5;
+  }
+  function _cap4TerraEsito(fieldId) { return `Verifica periodica ogni ${_cap4TerraAnni(fieldId)} anni`; }
+  function _cap4Scadenza(dataIt, anni) {
+    const t = String(dataIt || '').trim();
+    let m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(t);
+    if (m) {
+      const d = +m[1], mo = +m[2], y = +m[3] + anni;
+      const dt = new Date(y, mo - 1, d);
+      if (dt.getMonth() !== mo - 1) dt.setDate(0);          // 29 febbraio → ultimo giorno del mese
+      const p = n => String(n).padStart(2, '0');
+      return `${p(dt.getDate())}/${p(dt.getMonth() + 1)}/${dt.getFullYear()}`;
+    }
+    m = /^Anno\s+(\d{4})$/i.exec(t);
+    return m ? `Anno ${+m[1] + anni}` : '';
+  }
+  function _cap4TerraRicalcola(fieldId, anchePeriodicita) {
+    const el = (_cap4Imp(fieldId).elettrico = _cap4Imp(fieldId).elettrico || {});
+    const anni = _cap4TerraAnni(fieldId);
+    if (anchePeriodicita) el.terra_periodicita = anni + ' anni';
+    const n = parseInt(String(el.terra_periodicita || '').replace(/\D/g, '')) || anni;
+    const sc = _cap4Scadenza(el.terra_data, n);
+    if (sc) el.terra_scadenza = sc;
+    const set = (k, v) => { const e = document.getElementById(`cap4i-${fieldId}-elettrico-${k}`); if (e) e.value = v || ''; };
+    set('terra_periodicita', el.terra_periodicita); set('terra_scadenza', el.terra_scadenza);
+    const es = document.getElementById('cap4-esito-terra-' + fieldId); if (es) es.textContent = _cap4TerraEsito(fieldId);
+  }
+  function _cap4Esito(id, txt, nota) {
+    return `<div class="p-row"><div class="p-row__text"><b>Esito</b>
+      <span class="p-row__note">${nota || '«È soggetto» se almeno una riga è «Sì»'}</span></div>
+      <div class="p-row__control"><b id="${id}">${txt}</b></div></div>`;
+  }
+  function _cap4ImpiantiHtml(fieldId) {
+    const F = fieldId;
+    const titolo = (t) => `<div class="cap4-isp-title" style="margin:14px 0 4px">${t}</div>`;
+    const el = `
+      ${_secOpen('blue', 'check', 'Impianto elettrico', 'Dichiarazione, progetto, messa a terra, scariche atmosferiche')}
+        <div class="p-row"><div class="p-row__text">Impianto elettrico<span class="p-row__note">Se «Non è presente» il capitolo non riporta la parte sull'impianto elettrico</span></div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'elettrico.presente', 'È presente', 'Non è presente', 'Sì', 'No')}</div></div>
+        ${titolo('Dichiarazione di conformità')}
+        <div class="p-row"><div class="p-row__text">Dichiarazione di conformità</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'elettrico.dichiarazione', 'Disponibile', 'Non disponibile', 'Disponibile', 'Non disponibile')}</div></div>
+        ${titolo('Progetto dell\'impianto')}
+        ${_cap4ImpRighe(F, 'elettrico.progetto', 'progetto_el')}
+        ${_cap4Esito('cap4-esito-prog-el-' + F, _cap4SoggettoTxt(F, 'elettrico.progetto', 'È soggetto a progetto', 'Non è soggetto a progetto'))}
+        ${titolo('Impianto di messa a terra')}
+        ${_cap4ImpRighe(F, 'elettrico.terra', 'terra')}
+        ${_cap4Esito('cap4-esito-terra-' + F, _cap4TerraEsito(F), 'Ogni 2 anni se almeno una riga è «Sì», altrimenti ogni 5 anni')}
+        ${_cap4ImpTesto(F, 'elettrico.terra_periodicita', 'Periodicità', 'es. 2 anni')}
+        ${_cap4ImpTesto(F, 'elettrico.terra_data', 'Data ultima verifica o di realizzazione', 'gg/mm/aaaa')}
+        ${_cap4ImpTesto(F, 'elettrico.terra_scadenza', 'Prossima scadenza', 'gg/mm/aaaa')}
+        ${titolo('Protezione dalle scariche atmosferiche')}
+        ${_cap4ImpRighe(F, 'elettrico.atmos', 'atmos')}
+        ${_cap4Esito('cap4-esito-atm-' + F, _cap4SoggettoTxt(F, 'elettrico.atmos', 'È soggetto a protezione dalle scariche atmosferiche', 'Non è soggetto a protezione dalle scariche atmosferiche'))}
+        ${titolo('Impianti LPS')}
+        <div class="p-row"><div class="p-row__text">Impianti di protezione dalle scariche atmosferiche</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'elettrico.lps', 'Sono installati', 'Non sono installati', 'Sì', 'No')}</div></div>
+        ${titolo('Lavori sotto tensione')}
+        <div class="p-row"><div class="p-row__text">Lavori sotto tensione</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'elettrico.lavori_tensione', 'Sono eseguiti', 'Non sono eseguiti', 'Sì', 'No')}</div></div>
+      ${_secClose()}`;
+    const te = `
+      ${_secOpen('amber', 'tool', 'Impianto termico', 'Presenza, dichiarazione, progetto, manutenzione')}
+        ${titolo('Impianto termico')}
+        <div class="p-row"><div class="p-row__text">Impianto termico</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'termico.presente', 'È presente', 'Non è presente', 'Sì', 'No')}</div></div>
+        ${titolo('Dichiarazione di conformità')}
+        <div class="p-row"><div class="p-row__text">Dichiarazione di conformità</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'termico.dichiarazione', 'Disponibile', 'Non disponibile', 'Disponibile', 'Non disponibile')}</div></div>
+        ${titolo('Progetto dell\'impianto')}
+        ${_cap4ImpRighe(F, 'termico.progetto', 'progetto_term')}
+        ${_cap4Esito('cap4-esito-prog-te-' + F, _cap4SoggettoTxt(F, 'termico.progetto', 'È soggetto a progetto', 'Non è soggetto a progetto'))}
+        ${titolo('Manutenzione programmata')}
+        <div class="p-row"><div class="p-row__text">Manutenzioni</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'termico.manutenzione_affidata', 'Affidate a ditta', 'Non affidate', 'Sì', 'No')}</div></div>
+      ${_secClose()}`;
+    const ae = `
+      ${_secOpen('amber', 'layers', 'Impianto aeraulico', 'Presenza, ispezioni e interventi programmati')}
+        ${titolo('Impianto aeraulico')}
+        <div class="p-row"><div class="p-row__text">Impianto aeraulico</div>
+          <div class="p-row__control">${_cap4ImpScelta(F, 'aeraulico.presente', 'Sono presenti', 'Non sono presenti', 'Sì', 'No')}</div></div>
+        ${titolo('Ispezione visiva')}
+        ${_cap4ImpTesto(F, 'aeraulico.resp_visiva', 'Responsabile della pianificazione', 'Nominativo…')}
+        ${_cap4ImpTesto(F, 'aeraulico.esec_visiva', 'Esecutore', 'Nominativo…')}
+        ${titolo('Tipologia dell\'impianto')}
+        ${_cap4ImpRighe(F, 'aeraulico.tipologia', 'tipologia')}
+        ${titolo('Ispezione tecnica')}
+        ${_cap4ImpTesto(F, 'aeraulico.resp_tecnica', 'Responsabile della pianificazione', 'Nominativo…')}
+        ${_cap4ImpTesto(F, 'aeraulico.esec_tecnica', 'Esecutore', 'Nominativo…')}
+        ${titolo('Interventi programmati')}
+        ${CAP4_RIGHE.interventi.slice(0, 4).map(([c, et]) => `
+          <div class="p-row"><div class="p-row__text">${escHtml(et)}</div>
+            <div class="p-row__control">${_cap4ImpSiNo(F, 'aeraulico.interventi.' + c)}</div></div>`).join('')}
+        <div class="p-row"><div class="p-row__text">${escHtml(CAP4_RIGHE.interventi[4][1])}</div>
+          <div class="p-row__control">${_cap4ImpSiNo(F, 'aeraulico.microbiologico')}</div></div>
+      ${_secClose()}`;
+    return el + te + ae;
+  }
+
+  function onCap4Imp(fieldId, path, value, btn) {
+    const imp = _cap4Imp(fieldId);
+    const ks = path.split('.');
+    let o = imp;
+    for (let i = 0; i < ks.length - 1; i++) { o = (o[ks[i]] && typeof o[ks[i]] === 'object') ? o[ks[i]] : (o[ks[i]] = {}); }
+    o[ks[ks.length - 1]] = value;
+    if (btn) {
+      const grp = btn.closest('.p-seg');
+      if (grp) grp.querySelectorAll('.p-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    }
+    if (path.startsWith('elettrico.terra.')) _cap4TerraRicalcola(fieldId, true);
+    else if (path === 'elettrico.terra_data' || path === 'elettrico.terra_periodicita') _cap4TerraRicalcola(fieldId, false);
+    const set = (id, txt) => { const e = document.getElementById(id + fieldId); if (e) e.textContent = txt; };
+    set('cap4-esito-prog-el-', _cap4SoggettoTxt(fieldId, 'elettrico.progetto', 'È soggetto a progetto', 'Non è soggetto a progetto'));
+    set('cap4-esito-atm-', _cap4SoggettoTxt(fieldId, 'elettrico.atmos', 'È soggetto a protezione dalle scariche atmosferiche', 'Non è soggetto a protezione dalle scariche atmosferiche'));
+    set('cap4-esito-prog-te-', _cap4SoggettoTxt(fieldId, 'termico.progetto', 'È soggetto a progetto', 'Non è soggetto a progetto'));
+    saveChapterDraft();
+  }
+
   function buildCap4Editor(fieldId, data) {
     // Inizializza lo stato PRIMA di costruire, così la sezione attrezzature (con
     // ricerca/aggiungi/rimuovi) legge e rigenera sempre da state.formValues.
@@ -4494,51 +5148,10 @@ const App = (() => {
       </div>`;
 
     return `
-      <div class="cap4-section">
-        <div class="cap2-section-label">Attrezzature Utilizzate in Azienda</div>
+      ${_secOpen('green', 'tool', 'Attrezzature utilizzate in azienda', 'Includi o escludi le attrezzature e scegli la procedura di ciascuna')}
         <div id="cap4-attr-wrap-${fieldId}">${_cap4AttrSectionHtml(fieldId)}</div>
-      </div>
-      <div class="cap4-section" style="margin-top:18px">
-        <div class="cap2-section-label">Scelte Impianti</div>
-        <div style="display:flex;flex-direction:column;gap:12px;padding:14px 0">
-          <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer">
-            <input type="checkbox" class="cap4-option-cb"
-              id="cap4-lavori-tensione-${fieldId}"
-              ${lavoriTensione ? 'checked' : ''}
-              onchange="App.onCap4Change('${fieldId}','lavori_tensione',this.checked)">
-            <span>Lavori sotto tensione: <strong>SONO ESEGUITI</strong>
-              <span style="font-size:11px;color:var(--gray-500);display:block">
-                (deselezionato = NON SONO ESEGUITI)</span>
-            </span>
-          </label>
-          <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer">
-            <input type="checkbox" class="cap4-option-cb"
-              id="cap4-manutenzione-${fieldId}"
-              ${manutenzioneAffidata ? 'checked' : ''}
-              onchange="App.onCap4Change('${fieldId}','manutenzione_affidata',this.checked)">
-            <span>Manutenzione termica: <strong>affidata a ditta specializzata</strong>
-              <span style="font-size:11px;color:var(--gray-500);display:block">
-                (deselezionato = non affidata)</span>
-            </span>
-          </label>
-        </div>
-      </div>
-      <div class="cap4-section" style="margin-top:18px">
-        <div class="cap2-section-label">Impianto aeraulico — Ispezioni programmate</div>
-        <p class="cap14-note">Chi pianifica ed esegue le ispezioni dell'impianto aeraulico (§6.1 visiva e §6.2 tecnica). Se compilati, l'impianto è considerato presente.</p>
-        <div class="cap4-isp-grid">
-          <div class="cap4-isp-block">
-            <div class="cap4-isp-title">Ispezione visiva (§6.1)</div>
-            ${ispRow('resp_visiva','Responsabile della pianificazione')}
-            ${ispRow('esec_visiva','Esecutore')}
-          </div>
-          <div class="cap4-isp-block">
-            <div class="cap4-isp-title">Ispezione tecnica (§6.2)</div>
-            ${ispRow('resp_tecnica','Responsabile della pianificazione')}
-            ${ispRow('esec_tecnica','Esecutore')}
-          </div>
-        </div>
-      </div>`;
+      ${_secClose()}
+      ${_cap4ImpiantiHtml(fieldId)}`;
   }
 
   function initCap4Editor(fieldId, data) {
@@ -4556,6 +5169,7 @@ const App = (() => {
           resp_tecnica: aer.resp_ispezione_tecnica || '',
           esec_tecnica: aer.esecut_ispezione_tecnica || '',
         },
+        impianti_sez: JSON.parse(JSON.stringify((data && data.impianti_sez) || { elettrico: {}, termico: {}, aeraulico: {} })),
       };
     }
   }
@@ -4571,7 +5185,10 @@ const App = (() => {
     const arr = state.formValues[fieldId].attrezzature;
     if (!arr[idx]) arr[idx] = { ref: idx + 1, nome: '', ce: 'Sì', ante_ce: 'No' };
     arr[idx].selezionata = !!checked;
+    document.querySelector(`#cap4-attr-wrap-${fieldId} [data-cap4-row="${idx}"]`)?.classList.toggle('off', !checked);
     saveChapterDraft();
+    const _sm = document.getElementById(`cap4-attr-sum-${fieldId}`);
+    if (_sm) _cap4AttrApply(fieldId);
   }
 
   function onCap4Ispezione(fieldId, key, value) {
@@ -4589,57 +5206,146 @@ const App = (() => {
     arr[idx][key] = value;
     const siBtn = document.getElementById(`cap4-${fieldId}-${idx}-${key}-si`);
     const noBtn = document.getElementById(`cap4-${fieldId}-${idx}-${key}-no`);
-    if (siBtn && noBtn) {
-      const isYes = value === 'Sì';
-      siBtn.className = `cap5-sino-btn cap5-sino-sm${isYes ? ' cap5-sino-si' : ''}`;
-      noBtn.className = `cap5-sino-btn cap5-sino-sm${!isYes ? ' cap5-sino-no' : ''}`;
-    }
+    if (siBtn && noBtn) _segSet(siBtn.closest('.p-seg'), value === 'Sì' ? 0 : 1);
     saveChapterDraft();
   }
 
-  /* ── Cap5 editor (pre-compilato: regole segnaletica) ──────────────────── */
-  const CAP5_ROWS = [
-    ['applicazione_in_azienda', 'Segnaletica applicata in azienda',
-      'La segnaletica di sicurezza si applica in azienda (§2).'],
-    ['impianto_termico', 'Impianto termico presente',
-      'Se sì → spunta la segnaletica delle TUBAZIONI (§2.2.1).'],
-    ['serbatoio', 'Serbatoio presente',
-      'Se sì → spunta la segnaletica dei CONTENITORI (§2.2.1).'],
-    ['categoria_ce', 'Categoria C o E',
-      'Se sì → spunta i segnali LUMINOSI e ACUSTICI (§2.2.2).'],
-    ['gestuali', 'Comunicazione gestuale / verbale',
-      'Se sì → attiva la sezione comunicazione verbale e gestuale (§2.2.3).'],
+  /* ── Cap5 editor (tutto modificabile, valori preselezionati dal JSON) ─── */
+  const CAP5_CATS = [
+    ['divieto', 'Segnaletica di divieto'], ['avvertimento', 'Segnaletica di avvertimento'],
+    ['prescrizione', 'Segnaletica di prescrizione'], ['salvataggio_soccorso', 'Segnaletica di salvataggio e soccorso'],
+    ['informazione', 'Segnaletica di informazione'], ['antincendio', 'Segnaletica antincendio'],
+    ['vie_circolazione', 'Segnaletica vie di circolazione'],
+  ];
+  const CAP5_OPZ = ['Presente e completa', 'Migliorabile', 'Non necessaria'];
+  // [chiave stato, titolo, [[campo, etichetta]…]]
+  const CAP5_ALTRI = [
+    ['contenitori', 'Contenitori', [['attivo', 'Segnaletica necessaria in azienda'], ['presente', 'Segnaletica presente e completa'], ['conforme', 'Conforme all’allegato XXVI']]],
+    ['tubazioni', 'Tubazioni', [['attivo', 'Segnaletica necessaria in azienda'], ['presente', 'Segnaletica presente e completa'], ['conforme', 'Conforme all’allegato XXVI']]],
+    ['luminosi', 'Segnali luminosi', [['attivo', 'Segnali necessari in azienda'], ['presente', 'Presenti e completi'], ['conforme', 'Conformi all’allegato XXIX']]],
+    ['acustici', 'Segnali acustici', [['attivo', 'Segnali necessari in azienda'], ['presente', 'Presenti e completi'], ['conforme', 'Conformi all’allegato XXX']]],
+    ['verbale', 'Comunicazione verbale', [['attivo', 'Necessaria in azienda'], ['conforme', 'Conforme all’allegato XXXI'], ['formazione', 'Lavoratori formati all’uso']]],
+    ['gestuali', 'Comunicazione con segnali gestuali', [['attivo', 'Necessaria in azienda'], ['conforme', 'Conforme all’allegato XXXII'], ['formazione', 'Lavoratori formati all’uso']]],
   ];
 
+  function _cap5SezVuota() {
+    const o = { categorie: {}, cartelli_sel: [], cartelli_extra: [], gestuali_attivita: '', fonti_contenitori: '', fonti_luminosi: '' };
+    CAP5_CATS.forEach(([k]) => { o.categorie[k] = 'Non necessaria'; });
+    CAP5_ALTRI.forEach(([k, , campi]) => { o[k] = {}; campi.forEach(([c]) => { o[k][c] = false; }); });
+    return o;
+  }
   function initCap5Editor(fieldId, data) {
     const d = data || {};
+    const sez = d.seg_sez ? JSON.parse(JSON.stringify(d.seg_sez)) : _cap5SezVuota();
     state.formValues[fieldId] = {
       applicazione_in_azienda: d.applicazione_in_azienda !== false,
       impianto_termico: !!d.impianto_termico,
       serbatoio: !!d.serbatoio,
       categoria_ce: !!d.categoria_ce,
       gestuali: !!d.gestuali,
+      seg_sez: sez,
     };
+  }
+  function _cap5Sez(fieldId) {
+    const fv = state.formValues[fieldId] || (state.formValues[fieldId] = {});
+    return fv.seg_sez || (fv.seg_sez = _cap5SezVuota());
+  }
+  function _cap5SiNo(fieldId, nome, campo) {
+    const v = !!((_cap5Sez(fieldId)[nome] || {})[campo]);
+    const f = (val) => `App.onCap5Sez('${fieldId}','${nome}.${campo}',${val},this)`;
+    return _segHtml([{ label: 'Sì', pressed: v, onclick: f(true) }, { label: 'No', pressed: !v, onclick: f(false) }], { sm: true, label: nome + ' ' + campo });
+  }
+
+  function _cap5CartelliHtml(fieldId) {
+    const sez = _cap5Sez(fieldId);
+    const cat = state.cap5Catalog;
+    if (!cat) return '<div class="cap2-no-data">Caricamento del catalogo cartelli…</div>';
+    if (!cat.length) return '<div class="cap2-no-data">Catalogo cartelli non disponibile.</div>';
+    const tutti = false;   // il catalogo non parte mai tutto selezionato: vale ciò che indica il JSON
+    const sel = new Set(sez.cartelli_sel || []);
+    const extra = sez.cartelli_extra || [];
+    const opts = cat.map(c => `<option value="${c.key}">${escHtml(c.label)}</option>`).join('');
+    return cat.map(c => {
+      const ex = extra.map((e, i) => [e, i]).filter(([e]) => e.categoria === c.key);
+      const grid = c.cartelli.map(s => `
+        <label class="cap5-cart${(tutti || sel.has(s.id)) ? ' is-on' : ''}" title="${escAttr(s.testo || '')}">
+          <input type="checkbox" ${(tutti || sel.has(s.id)) ? 'checked' : ''} onchange="App.onCap5Cartello('${fieldId}','${s.id}',this)">
+          ${s.img ? `<img src="${s.img}" alt="">` : ''}${s.testo ? `<span>${escHtml(s.testo)}</span>` : ''}
+        </label>`).join('');
+      const exh = ex.map(([e, i]) => `
+        <label class="cap5-cart cap5-cart--extra${e.incluso !== false ? ' is-on' : ''}">
+          <input type="checkbox" ${e.incluso !== false ? 'checked' : ''} onchange="App.onCap5Extra('${fieldId}',${i},this)">
+          ${/^http/.test(e.img || '') ? `<img src="${escAttr(e.img)}" alt="">` : ''}<span>${escHtml(e.nome || e.id)}</span>
+          <em>indicato dal tecnico</em>
+        </label>`).join('');
+      return `${_secOpen('blue', 'shield', escHtml(c.label), 'Spunta i cartelli da inserire nel capitolo')}
+        <div class="cap5-cart-bar">
+          <button type="button" class="p-btn p-btn--sm" onclick="App.onCap5CartTutti('${fieldId}','${c.key}',true)">Seleziona tutti</button>
+          <button type="button" class="p-btn p-btn--sm" onclick="App.onCap5CartTutti('${fieldId}','${c.key}',false)">Nessuno</button>
+        </div>
+        <div class="cap5-cart-grid">${grid}${exh}</div>
+      ${_secClose()}`;
+    }).join('') + `
+      ${_secOpen('gray', 'plus', 'Aggiungi un altro cartello', 'Cartello non presente nel catalogo (compare con il solo nome)')}
+        <div class="cap4-isp-row"><select class="field-input" id="cap5-add-cat-${fieldId}">${opts}</select>
+          <input class="field-input" type="text" id="cap5-add-nome-${fieldId}" placeholder="Nome del cartello…">
+          <button type="button" class="p-btn p-btn--sm" onclick="App.onCap5Aggiungi('${fieldId}')">Aggiungi</button></div>
+      ${_secClose()}`;
+  }
+  async function _loadCap5Catalog(fieldId) {
+    if (state.cap5Catalog) return;
+    try {
+      const r = await call('get_cap5_catalog');
+      state.cap5Catalog = (r && r.ok) ? r.categorie : [];
+    } catch (e) { state.cap5Catalog = []; }
+    const el = document.getElementById('cap5-cart-' + fieldId);
+    if (el) el.innerHTML = _cap5CartelliHtml(fieldId);
   }
 
   function buildCap5Editor(fieldId, data) {
-    const ed = state.formValues[fieldId] || data || {};
-    const rows = CAP5_ROWS.map(([key, label, hint]) => {
-      const v = ed[key] !== undefined ? !!ed[key] : (key === 'applicazione_in_azienda');
-      return `<div class="cap5-row">
-        <div class="cap5-row-txt">
-          <div class="cap5-row-lbl">${escHtml(label)}</div>
-          <div class="cap5-row-hint">${escHtml(hint)}</div>
-        </div>
-        <div class="cap5-sino">
-          <button class="cap5-sino-btn${v ? ' cap5-sino-si' : ''}" onclick="App.onCap5Toggle('${fieldId}','${key}',true)">SI</button>
-          <button class="cap5-sino-btn${!v ? ' cap5-sino-no' : ''}" onclick="App.onCap5Toggle('${fieldId}','${key}',false)">NO</button>
-        </div>
-      </div>`;
+    if (!state.formValues[fieldId]) initCap5Editor(fieldId, data);
+    const ed = state.formValues[fieldId];
+    const sez = _cap5Sez(fieldId);
+    const applic = ed.applicazione_in_azienda !== false;
+    const catRows = CAP5_CATS.map(([k, lbl]) => `
+      <div class="p-row"><div class="p-row__text">${escHtml(lbl)}</div>
+        <div class="p-row__control">${_segHtml(CAP5_OPZ.map(o => ({ label: o, pressed: sez.categorie[k] === o,
+          onclick: `App.onCap5Sez('${fieldId}','categorie.${k}','${o}',this)` })), { sm: true, label: lbl })}</div></div>`).join('');
+    const _fonte = (chiave, lbl) => `<div class="cap4-isp-row"><label class="cap4-isp-lbl">${lbl}</label>
+      <input class="field-input" type="text" value="${escAttr(sez[chiave] || '')}"
+        onchange="App.onCap5Sez('${fieldId}','${chiave}',this.value)"></div>`;
+    // Tre sezioni = tre paragrafi del Word (2.2.1, 2.2.2, 2.2.3); dentro, le sotto-sezioni.
+    const CAP5_GRUPPI = [
+      ['Contenitori e tubazioni', ['contenitori', 'tubazioni'], 'chim', 'tool',
+        'fonti_contenitori', 'Fonti di rischio'],
+      ['Segnali luminosi e acustici', ['luminosi', 'acustici'], 'segn', 'info',
+        'fonti_luminosi', 'Fonti di rischio'],
+      ['Segnali gestuali e comunicazione verbale', ['verbale', 'gestuali'], 'gruppi', 'users',
+        'gestuali_attivita', 'Attività interessate'],
+    ];
+    const altri = CAP5_GRUPPI.map(([titolo, voci, tono, icona, chiaveFonte, lblFonte]) => {
+      const sotto = voci.map(nome => {
+        const def = CAP5_ALTRI.find(x => x[0] === nome);
+        return `<div class="cap5-sub"><div class="cap4-isp-title" style="margin:14px 0 4px">${def[1]}</div>
+          ${def[2].map(([c, l]) => `<div class="p-row"><div class="p-row__text">${l}</div>
+            <div class="p-row__control">${_cap5SiNo(fieldId, nome, c)}</div></div>`).join('')}</div>`;
+      }).join('');
+      return `<section class="sec sec--${tono}" style="margin:12px 0 0">
+        <header class="sec__hd"><span class="sec__ic">${ic(icona, 16)}</span><span class="sec__tt"><b>${titolo}</b></span></header>
+        <div class="sec__bd">${_fonte(chiaveFonte, lblFonte)}${sotto}</div>
+      </section>`;
     }).join('');
     return `<div class="cap5-editor" id="cap5-editor-${fieldId}">
-      <div class="cap5-intro">Editor pre-compilato dai dati del cliente. Verifica le voci qui sotto e genera: tutte le altre spunte del capitolo (7 categorie di segnaletica e le risposte di conformità) sono impostate automaticamente su <b>“Presente e completa”</b>.</div>
-      ${rows}
+      ${_alertH('info', '', 'Tutti i valori sono quelli del sopralluogo (Presidia App) e si possono modificare. Quello che scegli qui finisce nel capitolo.')}
+      ${_secOpen('green', 'shield', 'Applicazione in azienda', 'La segnaletica di sicurezza si applica in azienda')}
+        <div class="p-row"><div class="p-row__text">Segnaletica applicata in azienda</div>
+          <div class="p-row__control">${_segSiNo(applic, `App.onCap5Toggle('${fieldId}','applicazione_in_azienda',true)`, `App.onCap5Toggle('${fieldId}','applicazione_in_azienda',false)`, { sm: true, label: 'applicazione' })}</div></div>
+      ${_secClose()}
+      ${_secOpen('green', 'check', 'Verifica segnaletica', 'Stato della segnaletica per ogni categoria')}${catRows}${_secClose()}
+      ${_secOpen('amber', 'info', 'Altri segnali', 'Contenitori e tubazioni, segnali luminosi e acustici, comunicazione verbale e gestuale')}${altri}
+      ${_secClose()}
+      <div class="cap4-isp-title" style="margin:18px 0 4px">Cartelli da inserire</div>
+      <div id="cap5-cart-${fieldId}">${_cap5CartelliHtml(fieldId)}</div>
     </div>`;
   }
 
@@ -4649,6 +5355,54 @@ const App = (() => {
     state.formValues[fieldId] = ed;
     const outer = document.querySelector(`[data-field-id="${fieldId}"]`);
     if (outer) outer.innerHTML = buildCap5Editor(fieldId, ed);
+    _loadCap5Catalog(fieldId);
+    saveChapterDraft();
+  }
+  function onCap5Sez(fieldId, path, value, btn) {
+    const sez = _cap5Sez(fieldId);
+    const ks = path.split('.');
+    let o = sez;
+    for (let i = 0; i < ks.length - 1; i++) { o = (o[ks[i]] && typeof o[ks[i]] === 'object') ? o[ks[i]] : (o[ks[i]] = {}); }
+    o[ks[ks.length - 1]] = value;
+    if (btn) {
+      const grp = btn.closest('.p-seg');
+      if (grp) grp.querySelectorAll('.p-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    }
+    saveChapterDraft();
+  }
+  function _cap5TuttiId() { return (state.cap5Catalog || []).flatMap(c => c.cartelli.map(s => s.id)); }
+  function onCap5Cartello(fieldId, id, cb) {
+    const sez = _cap5Sez(fieldId);
+    const set = new Set(sez.cartelli_sel == null ? [] : sez.cartelli_sel);
+    if (cb.checked) set.add(id); else set.delete(id);
+    sez.cartelli_sel = [...set];
+    const lab = cb.closest('.cap5-cart'); if (lab) lab.classList.toggle('is-on', cb.checked);
+    saveChapterDraft();
+  }
+  function onCap5CartTutti(fieldId, key, on) {
+    const sez = _cap5Sez(fieldId);
+    const set = new Set(sez.cartelli_sel == null ? [] : sez.cartelli_sel);
+    const c = (state.cap5Catalog || []).find(x => x.key === key);
+    if (c) c.cartelli.forEach(s => { if (on) set.add(s.id); else set.delete(s.id); });
+    sez.cartelli_sel = [...set];
+    const el = document.getElementById('cap5-cart-' + fieldId);
+    if (el) el.innerHTML = _cap5CartelliHtml(fieldId);
+    saveChapterDraft();
+  }
+  function onCap5Extra(fieldId, i, cb) {
+    const e = (_cap5Sez(fieldId).cartelli_extra || [])[i];
+    if (e) e.incluso = cb.checked;
+    const lab = cb.closest('.cap5-cart'); if (lab) lab.classList.toggle('is-on', cb.checked);
+    saveChapterDraft();
+  }
+  function onCap5Aggiungi(fieldId) {
+    const nome = (document.getElementById('cap5-add-nome-' + fieldId) || {}).value || '';
+    const cat = (document.getElementById('cap5-add-cat-' + fieldId) || {}).value || 'altra';
+    if (!nome.trim()) return;
+    const sez = _cap5Sez(fieldId);
+    (sez.cartelli_extra = sez.cartelli_extra || []).push({ id: '', categoria: cat, nome: nome.trim(), img: '', incluso: true });
+    const el = document.getElementById('cap5-cart-' + fieldId);
+    if (el) el.innerHTML = _cap5CartelliHtml(fieldId);
     saveChapterDraft();
   }
 
@@ -4710,16 +5464,8 @@ const App = (() => {
       const val = sectionData[key] === true;
       return `<tr>
         <td style="font-size:12.5px;padding:6px 8px">${escHtml(label)}</td>
-        <td style="text-align:center;width:54px">
-          <button id="${fieldId}-${section}-${key}-si"
-              class="cap5-sino-btn cap5-sino-sm${val ? ' cap5-sino-si' : ''}"
-              onclick="App.onCap8Change('${fieldId}','${section}','${key}',true)">SI</button>
-        </td>
-        <td style="text-align:center;width:54px">
-          <button id="${fieldId}-${section}-${key}-no"
-              class="cap5-sino-btn cap5-sino-sm${!val ? ' cap5-sino-no' : ''}"
-              onclick="App.onCap8Change('${fieldId}','${section}','${key}',false)">NO</button>
-        </td>
+        <td style="text-align:right;width:120px">${_segSiNo(!!val, `App.onCap8Change('${fieldId}','${section}','${key}',true)`, `App.onCap8Change('${fieldId}','${section}','${key}',false)`,
+          { sm: true, label, idSi: `${fieldId}-${section}-${key}-si`, idNo: `${fieldId}-${section}-${key}-no` })}</td>
       </tr>`;
     }).join('');
   }
@@ -4730,30 +5476,28 @@ const App = (() => {
     const att = d.attrezzature || {};
     const amb = d.ambienti     || {};
 
-    function mkSection(titleText, section, voci, sectionData) {
+    function mkSection(titleText, section, voci, sectionData, tone, icon, hint) {
       return `
-        <div class="cap4-section" style="margin-top:16px">
-          <div class="cap2-section-label">${escHtml(titleText)}</div>
+        ${_secOpen(tone, icon, escHtml(titleText), hint)}
           ${_cap8PdRow(fieldId, section, sectionData)}
           <div style="overflow-x:auto">
             <table class="risk-matrix">
               <thead>
                 <tr>
                   <th>Voce</th>
-                  <th style="width:54px;text-align:center">Sì</th>
-                  <th style="width:54px;text-align:center">No</th>
+                  <th style="width:120px;text-align:right">Risposta</th>
                 </tr>
               </thead>
               <tbody>${_cap8CheckRows(fieldId, section, voci, sectionData)}</tbody>
             </table>
           </div>
-        </div>`;
+        ${_secClose()}`;
     }
 
     return (
-      mkSection('Arredi della postazione',       'arredi',       CAP8_ARREDI_VOCI, arr) +
-      mkSection('Attrezzature della postazione', 'attrezzature', CAP8_ATT_VOCI,    att) +
-      mkSection('Ambiente della postazione',     'ambienti',     CAP8_AMB_VOCI,    amb)
+      mkSection('Arredi della postazione',       'arredi',       CAP8_ARREDI_VOCI, arr, 'blue', 'building', 'Piano di lavoro e seduta') +
+      mkSection('Attrezzature della postazione', 'attrezzature', CAP8_ATT_VOCI,    att, 'green', 'tool', 'Schermi, tastiere e portatili') +
+      mkSection('Ambiente della postazione',     'ambienti',     CAP8_AMB_VOCI,    amb, 'amber', 'info', 'Rumore, correnti d\'aria e illuminazione')
     );
   }
 
@@ -4791,8 +5535,7 @@ const App = (() => {
     } else if (typeof value === 'boolean') {
       const siBtn = document.getElementById(`${fieldId}-${section}-${key}-si`);
       const noBtn = document.getElementById(`${fieldId}-${section}-${key}-no`);
-      if (siBtn) { siBtn.classList.toggle('cap5-sino-si', value);  siBtn.classList.remove('cap5-sino-no'); }
-      if (noBtn) { noBtn.classList.toggle('cap5-sino-no', !value); noBtn.classList.remove('cap5-sino-si'); }
+      if (siBtn && noBtn) _segSet(siBtn.closest('.p-seg'), value ? 0 : 1);
     }
   }
 
@@ -4817,23 +5560,46 @@ const App = (() => {
     }).join('');
 
     setTimeout(() => _loadCap14Catalog(fieldId), 0);
-    return `
-      <div class="cap4-section">
-        <div class="cap2-section-label">Prodotti chimici — modificabili</div>
-        <p class="cap14-note">Aggiungi, modifica o elimina i prodotti chimici (raggruppati per fase di lavoro). Sotto ogni prodotto spunta <b>Scheda §3.2</b> per inserire nel documento la scheda suggerita, oppure cerca e scegline un'altra. Le modifiche valgono anche per il Capitolo 2.</p>
-        <div id="cap14-prods-${fieldId}">${_cap14ProductsHtml(fieldId)}</div>
-      </div>
-      <div class="cap4-section cap14-schede-section">
-        <div class="cap2-section-label">SDS esterne (facoltative)</div>
-        <p class="cap14-note">Facoltativo: allega la SDS del fornitore (PDF/Word/Excel). Viene inserita come immagine in coda al capitolo.</p>
+    return _sec('amber', 'flask', 'Prodotti chimici', 'Un elenco unico: a fianco di ciascun prodotto il gruppo omogeneo associato', `
+        <ol class="cap14-how">
+          <li><b>Controlla</b> i nomi e correggili</li>
+          <li><b>Spunta la scheda</b> da inserire nel documento</li>
+          <li><b>Aggiungi</b> i prodotti mancanti</li>
+        </ol>
+        <div id="cap14-prods-${fieldId}">${_cap14ProductsHtml(fieldId)}</div>`)
+      + _sec('blue', 'paperclip', 'SDS esterne', 'Facoltativo — allega la scheda del fornitore (PDF, Word, Excel)', `
         ${schedeHtml}
-        <button class="cap14-sds-btn" onclick="App.pickSchedaValutazione('${fieldId}')">
-          ${ic('paperclip', 13)} Aggiungi SDS esterna
-        </button>
-      </div>`;
+        ${_addRowH(`App.pickSchedaValutazione('${fieldId}')`, 'Aggiungi SDS esterna')}`);
   }
 
   // ── Cap14: prodotti modificabili + scheda §3.2 inline (feedback Marco 2026-11-12)
+  // Elenco UNICO dei prodotti (nessuna ripetizione): per ciascuno si mostrano i gruppi omogenei
+  // associati e si possono cambiare. Dietro resta il modello per gruppo (gruppi[].prodotti_chimici):
+  // ogni azione si propaga a tutte le occorrenze dello stesso prodotto.
+  function _cap14Uniq(fieldId) {
+    const gruppi = (state.formValues[fieldId] || {}).gruppi || [];
+    const map = new Map();
+    gruppi.forEach((g, gi) => (g.prodotti_chimici || []).forEach((pc, pi) => {
+      const k = String(pc.nome || '').trim().toLowerCase();
+      if (!map.has(k)) map.set(k, { gi, pi, pc, gruppi: new Set() });
+      map.get(k).gruppi.add(gi);
+    }));
+    return [...map.values()];
+  }
+  function _cap14ForEachOcc(fieldId, nome, fn) {
+    const k = String(nome || '').trim().toLowerCase();
+    (((state.formValues[fieldId] || {}).gruppi) || []).forEach((g, gi) => {
+      (g.prodotti_chimici || []).forEach((pc, pi) => {
+        if (String(pc.nome || '').trim().toLowerCase() === k) fn(pc, g, gi, pi);
+      });
+    });
+  }
+  function _cap14PropagaScheda(fieldId, pc) {
+    _cap14ForEachOcc(fieldId, pc.nome, o => {
+      if (o !== pc) { o.scheda_file = pc.scheda_file; o.scheda_nome = pc.scheda_nome; }
+    });
+  }
+
   function _cap14ProductsHtml(fieldId) {
     const ed = state.formValues[fieldId] || {};
     const gruppi = ed.gruppi || [];
@@ -4841,50 +5607,72 @@ const App = (() => {
     if (!gruppi.length) {
       return `<p class="cap14-empty">Nessun gruppo. I prodotti compaiono per fase di lavoro dal JSON.</p>`;
     }
-    let n = 0;
-    return gruppi.map((g, gi) => {
-      const prods = (g.prodotti_chimici || []).map((pc, pi) => {
-        n++;
-        // Scheda §3.2: scelta esplicita del tecnico, altrimenti la suggerita.
-        const m = cat.length ? _c14Match(pc.nome || '', cat) : null;
-        const hasScheda = !!pc.scheda_file;
-        const sugName = m ? m.nome : '';
-        const schedaLbl = hasScheda ? (pc.scheda_nome || pc.scheda_file)
-          : (sugName || (cat.length ? 'nessuna scheda corrispondente' : '…'));
-        const disabled = (!m && !hasScheda) ? ' disabled' : '';
-        return `<div class="cap14-product" data-gi="${gi}" data-pi="${pi}">
-          <div class="cap14-prod-top">
-            <span class="cap14-scheda-n">${n}</span>
-            <input class="cap14-prod-name field-input" value="${escAttr(pc.nome || '')}"
-              placeholder="Nome prodotto…"
-              onchange="App.onCap14ProdName('${fieldId}',${gi},${pi},this.value)">
-            <button class="cap14-prod-del" title="Elimina prodotto"
-              onclick="App.onCap14ProdRemove('${fieldId}',${gi},${pi})">✕</button>
-          </div>
-          <div class="cap14-prod-scheda">
-            <label class="cap14-prod-use" title="Aggiunge al documento la scheda §3.2 suggerita per questo prodotto">
-              <input type="checkbox" ${hasScheda ? 'checked' : ''}${disabled}
-                onchange="App.onCap14ProdUseSuggested('${fieldId}',${gi},${pi},this.checked)">
-              <span class="cap14-prod-scheda-lbl">Scheda §3.2:</span>
-              <b class="cap14-prod-scheda-cur${hasScheda ? ' set' : ''}">${escHtml(schedaLbl)}</b>
-            </label>
-            <input class="cap14-prod-schedasearch field-input" placeholder="cambia scheda…"
-              oninput="App.onCap14ProdSchedaSearch('${fieldId}',${gi},${pi},this.value)">
-            <div class="cap14-sr" id="cap14-sr-${fieldId}-${gi}-${pi}"></div>
-          </div>
-        </div>`;
+    const uniq = _cap14Uniq(fieldId);
+    const prods = uniq.map((u, n) => {
+      const { gi, pi, pc } = u;
+      const m = cat.length ? _c14Match(pc.nome || '', cat) : null;
+      const hasScheda = !!pc.scheda_file;
+      const sugName = m ? m.nome : '';
+      const schedaLbl = hasScheda ? (pc.scheda_nome || pc.scheda_file)
+        : (sugName || (cat.length ? 'nessuna scheda corrispondente' : '…'));
+      const disabled = (!m && !hasScheda) ? ' disabled' : '';
+      const chips = gruppi.map((g, gj) => {
+        const on = u.gruppi.has(gj);
+        return `<label class="cap14-gchip${on ? ' on' : ''}" title="${on ? 'Associato a questo gruppo' : 'Non associato'}">
+          <input type="checkbox" ${on ? 'checked' : ''} onchange="App.onCap14ProdGroup('${fieldId}',${gi},${pi},${gj},this.checked)">${escHtml(g.nome || 'Gruppo')}</label>`;
       }).join('');
-      return `<div class="cap14-group">
-        <div class="cap14-group-header">${escHtml(g.nome || 'Gruppo')}</div>
-        <div class="cap14-group-products">${prods}</div>
-        <div class="cap14-prod-add">
-          <input class="field-input" id="cap14-newprod-${fieldId}-${gi}"
-            placeholder="Aggiungi prodotto a «${escAttr(g.nome || 'gruppo')}»…"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();App.onCap14ProdAdd('${fieldId}',${gi})}">
-          <button class="btn btn-outline" onclick="App.onCap14ProdAdd('${fieldId}',${gi})">+ Prodotto</button>
+      return `<div class="cap14-product" data-gi="${gi}" data-pi="${pi}">
+        <div class="cap14-prod-top">
+          <span class="cap14-scheda-n">${n + 1}</span>
+          <input class="cap14-prod-name field-input" value="${escAttr(pc.nome || '')}"
+            placeholder="Nome prodotto…"
+            onchange="App.onCap14ProdName('${fieldId}',${gi},${pi},this.value)">
+          ${_rmH(`App.onCap14ProdRemove('${fieldId}',${gi},${pi})`, 'Elimina prodotto')}
+        </div>
+        <div class="cap14-gchips"><span class="cap14-gchips-l">Gruppo omogeneo:</span>${chips}</div>
+        <div class="cap14-prod-scheda">
+          <label class="cap14-prod-use" title="Aggiunge al documento la scheda §3.2 suggerita per questo prodotto">
+            <input type="checkbox" ${hasScheda ? 'checked' : ''}${disabled}
+              onchange="App.onCap14ProdUseSuggested('${fieldId}',${gi},${pi},this.checked)">
+            <span class="cap14-prod-scheda-lbl">${ic('file_text', 12)} Scheda nel documento:</span>
+            <b class="cap14-prod-scheda-cur${hasScheda ? ' set' : ''}">${escHtml(schedaLbl)}</b>
+          </label>
+          <input class="cap14-prod-schedasearch field-input" placeholder="Cerca un'altra scheda…"
+            oninput="App.onCap14ProdSchedaSearch('${fieldId}',${gi},${pi},this.value)">
+          <div class="cap14-sr" id="cap14-sr-${fieldId}-${gi}-${pi}"></div>
         </div>
       </div>`;
     }).join('');
+    const addChips = gruppi.map((g, gj) =>
+      `<label class="cap14-gchip"><input type="checkbox" id="cap14-newgrp-${fieldId}-${gj}" ${gruppi.length === 1 ? 'checked' : ''}>${escHtml(g.nome || 'Gruppo')}</label>`).join('');
+    return `<div class="cap14-group-products">${prods || '<p class="cap14-empty">Nessun prodotto.</p>'}</div>
+      <div class="cap14-prod-add cap14-prod-add--u">
+        <input class="field-input" id="cap14-newprod-${fieldId}"
+          placeholder="Aggiungi un prodotto…"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();App.onCap14ProdAdd('${fieldId}')}">
+        <div class="cap14-gchips"><span class="cap14-gchips-l">Gruppo omogeneo:</span>${addChips}</div>
+        ${_addRowH(`App.onCap14ProdAdd('${fieldId}')`, 'Aggiungi prodotto')}
+      </div>`;
+  }
+
+  function onCap14ProdGroup(fieldId, gi, pi, gj, on) {
+    const gruppi = (state.formValues[fieldId] || {}).gruppi || [];
+    const rep = (gruppi[gi] || {}).prodotti_chimici?.[pi];
+    if (!rep) return;
+    const k = String(rep.nome || '').trim().toLowerCase();
+    const g = gruppi[gj]; if (!g) return;
+    if (!Array.isArray(g.prodotti_chimici)) g.prodotti_chimici = [];
+    const idx = g.prodotti_chimici.findIndex(p => String(p.nome || '').trim().toLowerCase() === k);
+    if (on && idx < 0) {
+      g.prodotti_chimici.push({ nome: rep.nome, scheda_file: rep.scheda_file || '', scheda_nome: rep.scheda_nome || '' });
+    } else if (!on && idx >= 0) {
+      const tot = gruppi.filter(x => (x.prodotti_chimici || []).some(p => String(p.nome || '').trim().toLowerCase() === k)).length;
+      if (tot <= 1) { toast('Il prodotto deve restare associato ad almeno un gruppo (o eliminalo)', 'error', 2600); _rerenderCap14Prods(fieldId); return; }
+      g.prodotti_chimici.splice(idx, 1);
+    }
+    _cap14MarkCap2Stale(fieldId);
+    _rerenderCap14Prods(fieldId);
+    saveChapterDraft();
   }
 
   function _rerenderCap14Prods(fieldId) {
@@ -4971,7 +5759,8 @@ const App = (() => {
   function onCap14ProdName(fieldId, gi, pi, value) {
     const pc = (((state.formValues[fieldId] || {}).gruppi || [])[gi] || {}).prodotti_chimici?.[pi];
     if (!pc) return;
-    pc.nome = value;
+    const _vecchio = pc.nome;
+    _cap14ForEachOcc(fieldId, _vecchio, o => { o.nome = value; });
     _cap14MarkCap2Stale(fieldId);
     saveChapterDraft();
   }
@@ -4979,23 +5768,32 @@ const App = (() => {
   function onCap14ProdRemove(fieldId, gi, pi) {
     const arr = (((state.formValues[fieldId] || {}).gruppi || [])[gi] || {}).prodotti_chimici;
     if (!arr || !arr[pi]) return;
-    arr.splice(pi, 1);
+    // elimina il prodotto da TUTTI i gruppi (nell'elenco unico compare una volta sola)
+    const _k = String(arr[pi].nome || '').trim().toLowerCase();
+    (((state.formValues[fieldId] || {}).gruppi) || []).forEach(g => {
+      g.prodotti_chimici = (g.prodotti_chimici || []).filter(p => String(p.nome || '').trim().toLowerCase() !== _k);
+    });
     _cap14MarkCap2Stale(fieldId);
     _rerenderCap14Prods(fieldId);
     saveChapterDraft();
   }
 
-  function onCap14ProdAdd(fieldId, gi) {
-    const inp = document.getElementById(`cap14-newprod-${fieldId}-${gi}`);
+  function onCap14ProdAdd(fieldId) {
+    const inp = document.getElementById(`cap14-newprod-${fieldId}`);
     const nome = ((inp && inp.value) || '').trim();
     if (!nome) return;
-    const g = ((state.formValues[fieldId] || {}).gruppi || [])[gi];
-    if (!g) return;
-    if (!Array.isArray(g.prodotti_chimici)) g.prodotti_chimici = [];
-    if (g.prodotti_chimici.some(p => (p.nome || '').trim().toLowerCase() === nome.toLowerCase())) {
-      toast('Prodotto già presente in questo gruppo', 'error', 2200); return;
-    }
-    g.prodotti_chimici.push({ nome });
+    const gruppi = (state.formValues[fieldId] || {}).gruppi || [];
+    const scelti = gruppi.map((g, gj) => gj).filter(gj => document.getElementById(`cap14-newgrp-${fieldId}-${gj}`)?.checked);
+    if (!scelti.length) { toast('Scegli almeno un gruppo omogeneo per il prodotto', 'error', 2600); return; }
+    let aggiunti = 0;
+    scelti.forEach(gj => {
+      const g = gruppi[gj];
+      if (!Array.isArray(g.prodotti_chimici)) g.prodotti_chimici = [];
+      if (!g.prodotti_chimici.some(p => (p.nome || '').trim().toLowerCase() === nome.toLowerCase())) {
+        g.prodotti_chimici.push({ nome }); aggiunti++;
+      }
+    });
+    if (!aggiunti) { toast('Prodotto già presente nei gruppi scelti', 'error', 2200); return; }
     _cap14MarkCap2Stale(fieldId);
     _rerenderCap14Prods(fieldId);
     saveChapterDraft();
@@ -5040,6 +5838,7 @@ const App = (() => {
       }
       pc.scheda_file = ''; pc.scheda_nome = '';
     }
+    _cap14PropagaScheda(fieldId, pc);
     _rerenderCap14Prods(fieldId);
     saveChapterDraft();
   }
@@ -5051,6 +5850,7 @@ const App = (() => {
     if (!pc || !c) return;
     pc.scheda_file = c.file;
     pc.scheda_nome = c.nome;
+    _cap14PropagaScheda(fieldId, pc);
     if (!Array.isArray(ed.schede_db)) ed.schede_db = [];
     if (!ed.schede_db.includes(c.file)) ed.schede_db.push(c.file);
     ed._schede_db_seeded = true;   // non ri-seedare sovrascrivendo la scelta
@@ -5279,22 +6079,13 @@ const App = (() => {
   /* ── Cap20 helpers ─────────────────────────────────────────────────── */
 
   function _c20Sn(fieldId, aIdx, section, idx, value) {
-    return `<span class="c20-sn-group">
-      <button class="field-sn-btn${value === true ? ' field-sn-active' : ''}"
-        onclick="App.onCap20Sn('${fieldId}',${aIdx},'${section}',${idx},true)">Sì</button>
-      <button class="field-sn-btn${value === false ? ' field-sn-active' : ''}"
-        onclick="App.onCap20Sn('${fieldId}',${aIdx},'${section}',${idx},false)">No</button>
-    </span>`;
+    return `${_segHtml([{ label: 'Sì', pressed: !!(value === true), onclick: `App.onCap20Sn('${fieldId}',${aIdx},'${section}',${idx},true)` }, { label: 'No', pressed: !!(value === false), onclick: `App.onCap20Sn('${fieldId}',${aIdx},'${section}',${idx},false)` }], { sm: true })}`;
   }
 
   function _c20Row(label, snHtml) {
     return `<tr><td class="c20-lbl">${escHtml(label)}</td><td class="c20-val">${snHtml}</td></tr>`;
   }
 
-  function _c20SectionHdr(letter, title) {
-    return `<tr class="c20-sect-hdr"><td class="c20-sect-letter">${letter}</td>
-      <td class="c20-sect-title">${escHtml(title)}</td></tr>`;
-  }
 
   /* ── Cap0 — Formalizzazione: capitoli applicabili (filtro DVR) ──────────── */
   // DVR super G: capitoli esclusi di default (ri-attivabili a mano).
@@ -5322,11 +6113,7 @@ const App = (() => {
     const ed = state.formValues[fieldId] || {};
     const sg = !!ed.super_g;
     return `<div class="cap0-editor">
-      <div class="c20-compact-intro">
-        Seleziona i <b>capitoli applicabili</b> a questo cliente. I capitoli impostati
-        su <b>NO</b> non verranno generati nel DVR. La proposta qui sotto è calcolata
-        automaticamente dai rischi del cliente: puoi modificarla.
-      </div>
+      ${_alertH('info', '', 'Seleziona i <b>capitoli applicabili</b> a questo cliente. I capitoli impostati su <b>NO</b> non verranno generati nel DVR. La proposta qui sotto è calcolata automaticamente dai rischi del cliente: puoi modificarla.')}
       <div class="c20-field-row c20-field-row--full" style="margin:4px 0 10px">
         <label class="c20-field-lbl" style="flex:1">Data emissione (sopralluogo)</label>
         <input class="c20-input" style="max-width:180px" value="${escAttr(ed.data_emissione||'')}"
@@ -5366,7 +6153,8 @@ const App = (() => {
     // Capitoli core sempre SI; per gli implementati opzionali le esclusioni sono
     // autorevoli (se già impostate), altrimenti vale la proposta dai rischi.
     meta.forEach(m => {
-      if (m.core) appl[m.id] = true;
+      // Anche i capitoli «sempre inclusi» restano modificabili: vale l'esclusione se impostata
+      if (m.core) appl[m.id] = !escl[m.id];
       else if (m.implementato && hasEscl) appl[m.id] = !escl[m.id];
     });
 
@@ -5387,15 +6175,10 @@ const App = (() => {
       const on = appl[m.id] !== false;
       const badge = !m.implementato
         ? '<span class="cap0-badge">informativo (non generato)</span>'
-        : (m.core ? '<span class="cap0-badge core">sempre incluso</span>' : '');
-      const btns = m.core
-        ? '<span class="cap0-fixed">SI</span>'
-        : `<span class="c20-sn-group">
-            <button class="field-sn-btn${on ? ' field-sn-active' : ''}" onclick="App.onCap0Toggle('${fieldId}','${m.id}',true)">SI</button>
-            <button class="field-sn-btn${!on ? ' field-sn-active' : ''}" onclick="App.onCap0Toggle('${fieldId}','${m.id}',false)">NO</button>
-          </span>`;
+        : '';
+      const btns = `${_segHtml([{ label: 'Sì', pressed: !!(on), onclick: `App.onCap0Toggle('${fieldId}','${m.id}',true)` }, { label: 'No', pressed: !!(!on), onclick: `App.onCap0Toggle('${fieldId}','${m.id}',false)` }], { sm: true })}`;
       return `<div class="cap0-row" id="cap0-row-${fieldId}-${m.id}"
-                style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--border)">
+                style="display:flex;align-items:center;gap:10px;padding:9px 10px">
         <span class="cap0-cap-id" style="min-width:52px;font-weight:600;color:var(--gray-600)">Cap. ${m.id}</span>
         <span class="cap0-cap-title" style="flex:1;font-size:13px">${escHtml(m.titolo)} ${badge}</span>
         ${btns}
@@ -5433,16 +6216,18 @@ const App = (() => {
     if (!ed.applicabilita) ed.applicabilita = {};
     ed.applicabilita[cid] = applicabile;
     const m = (state.cap0Meta || []).find(x => x.id === String(cid));
-    if (m && m.implementato && !m.core) {
+    if (m && m.implementato) {
       await _setCapEscluso(cid, !applicabile);
     }
     const row = document.getElementById(`cap0-row-${fieldId}-${cid}`);
-    if (row) {
-      const btns = row.querySelectorAll('.field-sn-btn');
-      btns.forEach(b => b.classList.remove('field-sn-active'));
-      if (btns.length === 2) (applicabile ? btns[0] : btns[1]).classList.add('field-sn-active');
-    }
+    if (row) _segSet(row.querySelector('.p-seg'), applicabile ? 0 : 1);
     saveChapterDraft();
+  }
+
+  // Intestazione colorata con icona per le sezioni del Cap20 (stesso stile del Cap2)
+  function _c20Open(titolo) {
+    const { tone, icon } = _secTopic(titolo, 'file_text');
+    return `<div class="c20-section sec sec--${tone}"><div class="sec__hd"><span class="sec__ic">${ic(icon, 16)}</span><span class="sec__tt"><b>${escHtml(titolo)}</b></span></div>`;
   }
 
   function buildCap20Editor(fieldId, data) {
@@ -5477,15 +6262,12 @@ const App = (() => {
     }
 
     // ── Modalità completa (DEFAULT) ────────────────────────────────────
-    html += `<div class="c20-compact-intro">
-      Tutti i dati della valutazione incendio sono <b>modificabili</b> qui sotto
-      (precompilati dal file JSON dove presente). Il livello di rischio è calcolato
-      automaticamente dalla classificazione.
-    </div>`;
+    html += _alertH('info', '', 'Tutti i dati della valutazione incendio sono <b>modificabili</b> qui sotto (precompilati dal file JSON dove presente). Il livello di rischio è calcolato automaticamente dalla classificazione.');
     // ── Per-area sections ──────────────────────────────────────────────
     (d.aree || []).forEach((area, aIdx) => {
       html += _buildCap20Area(fieldId, aIdx, area, d.aree.length);
     });
+    html += _addBlockH(`App.onCap20AddArea('${fieldId}')`, 'Aggiungi area omogenea');
 
     // ── Global sections ────────────────────────────────────────────────
     html += _buildCap20Global(fieldId, d);
@@ -5528,21 +6310,11 @@ const App = (() => {
         ${_c20GruppiRow(fieldId, aIdx, area)}
         <div class="c20-field-row">
           <label class="c20-field-lbl">Area soggetta a CPI</label>
-          <span class="c20-sn-group">
-            <button class="field-sn-btn${area.cpi ? ' field-sn-active' : ''}"
-              onclick="App.onCap20Field('${fieldId}',${aIdx},'cpi',true)">Sì</button>
-            <button class="field-sn-btn${!area.cpi ? ' field-sn-active' : ''}"
-              onclick="App.onCap20Field('${fieldId}',${aIdx},'cpi',false)">No</button>
-          </span>
+          ${_segHtml([{ label: 'Sì', pressed: !!(area.cpi), onclick: `App.onCap20Field('${fieldId}',${aIdx},'cpi',true)` }, { label: 'No', pressed: !!(!area.cpi), onclick: `App.onCap20Field('${fieldId}',${aIdx},'cpi',false)` }], { sm: true })}
         </div>
         <div class="c20-field-row">
           <label class="c20-field-lbl">DPR 151/2011</label>
-          <span class="c20-sn-group">
-            <button class="field-sn-btn${rientra ? ' field-sn-active' : ''}"
-              onclick="App.onCap20Dpr('${fieldId}',${aIdx},'rientra')">RIENTRA</button>
-            <button class="field-sn-btn${!rientra ? ' field-sn-active' : ''}"
-              onclick="App.onCap20Dpr('${fieldId}',${aIdx},'non_rientra')">NON RIENTRA</button>
-          </span>
+          ${_segHtml([{ label: 'Rientra', pressed: !!(rientra), onclick: `App.onCap20Dpr('${fieldId}',${aIdx},'rientra')` }, { label: 'Non rientra', pressed: !!(!rientra), onclick: `App.onCap20Dpr('${fieldId}',${aIdx},'non_rientra')` }], { sm: true })}
         </div>
         ${pickerRow}
       </div></div>
@@ -5565,17 +6337,11 @@ const App = (() => {
   function _buildCap20GlobalCompact(fieldId, d) {
     const lf = String(d.livello_formazione || '1');
     return `<div class="c20-global">
-      <div class="c20-section">
-        <div class="c20-section-hdr">DA COMPLETARE</div>
+      ${_c20Open(`Da completare`)}
         <div class="c20-area-fields" style="padding:12px 16px">
           <div class="c20-field-row">
             <label class="c20-field-lbl">Sono presenti cantieri temporanei o mobili?</label>
-            <span class="c20-sn-group">
-              <button class="field-sn-btn${d.has_cantieri ? ' field-sn-active' : ''}"
-                onclick="App.onCap20Global('${fieldId}','has_cantieri',true)">Sì</button>
-              <button class="field-sn-btn${!d.has_cantieri ? ' field-sn-active' : ''}"
-                onclick="App.onCap20Global('${fieldId}','has_cantieri',false)">No</button>
-            </span>
+            ${_segHtml([{ label: 'Sì', pressed: !!(d.has_cantieri), onclick: `App.onCap20Global('${fieldId}','has_cantieri',true)` }, { label: 'No', pressed: !!(!d.has_cantieri), onclick: `App.onCap20Global('${fieldId}','has_cantieri',false)` }], { sm: true })}
           </div>
           <div class="c20-field-row c20-field-row--full">
             <label class="c20-field-lbl">Gruppi per formazione LIVELLO ${lf}</label>
@@ -5585,9 +6351,272 @@ const App = (() => {
           </div>
         </div>
       </div>
-      ${_c20StrategiaSection(fieldId, d)}
     </div>`;
   }
+
+  // ── Cap20 Strategia antincendio (Punto 4 DM 3/9/2021): catalogo voci (id = chiavi del JSON Presidia App) ──
+  const C20_STRAT_CAT = [
+ {
+  "id": "compartimentazione",
+  "t": "Compartimentazione",
+  "r": "Punto 4.1 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "comp_verso_altre",
+    "Compartimentazione verso altre attività"
+   ],
+   [
+    "comp_interna",
+    "Compartimentazione all’interno del luogo di lavoro"
+   ]
+  ]
+ },
+ {
+  "id": "esodo",
+  "t": "Esodo",
+  "r": "Punto 4.2 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "esodo_superfici",
+    "Tutte le superfici di calpestio delle vie d’esodo non sono sdrucciolevoli, non presentano avvallamenti o sporgenze pericolose e sono in condizioni tali da rendere sicuro il movimento ed il transito degli occupanti"
+   ],
+   [
+    "esodo_aperture",
+    "Le aperture di smaltimento dell’incendio o di evacuazione di fumo e calore non sono sottostanti o adiacenti alle vie di esodo esterne"
+   ],
+   [
+    "esodo_porte",
+    "Le porte installate lungo le vie d’esodo sono facilmente identificabili ed apribili da parte di tutti gli occupanti"
+   ],
+   [
+    "esodo_segnaletica",
+    "Il sistema d’esodo è facilmente riconosciuto ed impiegato dagli occupanti grazie ad apposita segnaletica di sicurezza"
+   ],
+   [
+    "esodo_illuminazione",
+    "Lungo le vie d’esodo è stato installato un impianto di illuminazione di sicurezza"
+   ],
+   [
+    "esodo_porte_pubblico",
+    "Solo per attività aperte al pubblico: le porte ad apertura manuale lungo le vie d’esodo impiegate da > 25 occupanti si aprono nel senso dell’esodo e sono dotate di dispositivo di apertura UNI EN 1125 o equivalente"
+   ],
+   [
+    "affollamento_07",
+    "Affollamento massimo occupanti (< 0,7 persone/m² di superficie lorda)",
+    1
+   ],
+   [
+    "vie_esodo_ok",
+    "Numero delle vie di esodo indipendenti / presenza eventuale corridoio cieco ammissibile (≥ 2 / 1 (vie di esodo))",
+    1
+   ],
+   [
+    "corridoio_30m",
+    "Se presente corridoio cieco: lunghezza ≤ 30 m"
+   ],
+   [
+    "corridoio_45m",
+    "Corridoio cieco: lunghezza ≤ 45 m se presente IRAI e altezza dei locali serviti dal corridoio ≥ 5 m"
+   ],
+   [
+    "percorsi_60m",
+    "Percorsi d’esodo da qualsiasi punto: lunghezza ≤ 60 m"
+   ],
+   [
+    "altezza_2m",
+    "Altezza vie di esodo ≥ 2 m"
+   ],
+   [
+    "larghezza_ok",
+    "Larghezza vie di esodo / presenza eventuale varchi: ≥ 90 cm / ≥ 80 cm; ≥ 70 cm per affollamenti ≤ 10; ≥ 60 cm per locali con presenza occasionale"
+   ]
+  ]
+ },
+ {
+  "id": "gestione",
+  "t": "Gestione della sicurezza antincendio",
+  "r": "Punto 4.3 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "gest_deposito",
+    "Corretto deposito ed impiego dei materiali combustibili, di sostanze e miscele pericolose"
+   ],
+   [
+    "gest_ventilazione",
+    "Ventilazione degli ambienti ove siano presenti sostanze infiammabili, mantenimento della disponibilità di vie d’esodo sgombre e sicuramente fruibili"
+   ],
+   [
+    "gest_innesco",
+    "Riduzione delle sorgenti di innesco (limitazioni nell’uso di fiamme libere senza le opportune precauzioni, rispetto del divieto di fumo ove previsto, divieto di impiego di apparecchiature e attrezzature di lavoro malfunzionanti o impropriamente impiegate)"
+   ],
+   [
+    "gest_divieti",
+    "Verifica dell’osservanza dei divieti, delle limitazioni e delle condizioni normali di esercizio che scaturiscono dalla valutazione del rischio d’incendio"
+   ],
+   [
+    "gest_efficienza",
+    "Mantenimento in efficienza di impianti, attrezzature e altri sistemi di sicurezza antincendio (estintori ed eventuali porte resistenti al fuoco, IRAI, impianti automatici di inibizione controllo o estinzione dell’incendio)"
+   ],
+   [
+    "gest_misure",
+    "Attuazione delle misure di gestione della sicurezza antincendio in esercizio e in emergenza"
+   ],
+   [
+    "gest_segnaletica",
+    "Apposizione di segnaletica di sicurezza (divieti, avvertimenti, evacuazione)"
+   ],
+   [
+    "gest_lavori_caldo",
+    "Gestione dei lavori di manutenzione, valutazione dei relativi rischi aggiuntivi e di interferenza, con particolare riguardo a lavorazioni pericolose ai fini dell’incendio (lavori a caldo)"
+   ]
+  ]
+ },
+ {
+  "id": "controllo",
+  "t": "Controllo dell'incendio",
+  "r": "Punto 4.4 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "est_13a",
+    "Presenti estintori di capacità estinguente minima (≥ 13A da 6 kg o 6 litri)"
+   ],
+   [
+    "est_89b",
+    "Nel caso di presenza di liquidi infiammabili o solidi liquefattibili (cera, paraffina, materiale plastico liquefacibile): capacità estinguente minima (≥ 89B (oltre a capacità estinguente di classe A))"
+   ],
+   [
+    "est_cdf",
+    "Installazione estintori per altri fuochi o rischi specifici (C, D, F)"
+   ],
+   [
+    "estintori_abc",
+    "Estintori installati: estintori polvere ABC",
+    1
+   ],
+   [
+    "estintori_co2",
+    "Estintori installati: estintori anidride carbonica",
+    1
+   ],
+   [
+    "estintori_idrici",
+    "Estintori installati: estintori idrici",
+    1
+   ],
+   [
+    "estintori_schiuma",
+    "Estintori installati: estintori schiuma",
+    1
+   ],
+   [
+    "estintori_schiuma_f",
+    "Estintori installati: estintori schiuma classe F",
+    1
+   ],
+   [
+    "estintori_carrellati",
+    "Estintori installati: estintori carrellati",
+    1
+   ],
+   [
+    "est_dist_30m",
+    "Distanza di raggiungimento massima estintore (≤ 30 m)"
+   ],
+   [
+    "est_posizione",
+    "Gli estintori sono collocati in posizione facilmente visibile e raggiungibile, lungo i percorsi d’esodo in prossimità delle uscite, e in prossimità di eventuali ambiti a rischio specifico (depositi, archivi)"
+   ],
+   [
+    "est_idrici",
+    "Nei luoghi di lavoro al chiuso, nei confronti dei principi di incendio di classe A o classe B, sono utilizzati estintori idrici"
+   ],
+   [
+    "est_non_cond",
+    "In prossimità degli impianti o apparecchiature elettriche in tensione, sono installati estintori con agente estinguente privo di conducibilità elettrica (polvere, anidride carbonica)"
+   ],
+   [
+    "idranti_sprinkler",
+    "Prevista l’installazione di una rete idranti o sprinkler in esito alla valutazione dei rischi di incendio"
+   ],
+   [
+    "est_manutenzione",
+    "Manutenzione estintori attiva"
+   ]
+  ]
+ },
+ {
+  "id": "rivelazione",
+  "t": "Rivelazione ed allarme",
+  "r": "Punto 4.5 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "allarme_segnali",
+    "Prevista che l’allarme venga trasmesso tramite segnali convenzionali codificati nelle procedure di emergenza (a voce, suono di campana, accensione di segnali luminosi)"
+   ],
+   [
+    "allarme_sicurezza",
+    "Prevista la messa in sicurezza degli impianti tecnologici (arresto di impianti di produzione, chiusura delle valvole di adduzione di gas o liquidi combustibili, distacco dell’alimentazione elettrica)"
+   ],
+   [
+    "irai",
+    "Prevista l’installazione di un impianto di rivelazione allarme incendi (IRAI) almeno su spazi comuni, vie di esodo e aree con beni da proteggere"
+   ]
+  ]
+ },
+ {
+  "id": "fumi",
+  "t": "Controllo di fumi e calore",
+  "r": "Punto 4.6 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "fumi_aperture",
+    "Prevista la possibilità di smaltire fumi e calore in caso d’incendio attraverso la presenza di aperture che possono coincidere con gli infissi (finestre, lucernari, porte)"
+   ],
+   [
+    "fumi_piano",
+    "Presente un piano di emergenza che stabilisce le modalità di apertura in caso di incendio delle aperture di smaltimento di fumo e calore"
+   ]
+  ]
+ },
+ {
+  "id": "operativita",
+  "t": "Operatività antincendio",
+  "r": "Punto 4.7 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "op_accessi",
+    "Distanza massima dagli accessi dell’attività da parte dei mezzi di soccorso (< 50 m)"
+   ],
+   [
+    "op_accessi_protetti",
+    "Previsti accessi protetti da parte dei mezzi di soccorso a tutti i piani dell’attività e disponibilità di agenti estinguenti per i soccorritori"
+   ]
+  ]
+ },
+ {
+  "id": "impianti",
+  "t": "Sicurezza degli impianti tecnologici e di servizio",
+  "r": "Punto 4.8 Allegato I DM 3 settembre 2021",
+  "v": [
+   [
+    "imp_el_conf",
+    "Impianto elettrico: documentazione di conformità presente"
+   ],
+   [
+    "imp_ter_conf",
+    "Impianto termico: documentazione di conformità presente"
+   ],
+   [
+    "imp_clim_conf",
+    "Impianto di climatizzazione: documentazione di conformità presente"
+   ],
+   [
+    "imp_disattivabili",
+    "Gli impianti tecnologici e di servizio sono disattivabili, o gestibili, a seguito di incendio"
+   ]
+  ]
+ }
+];
 
   // ── Cap20 §4 Strategia antincendio: domande caricate dal template ────────
   function _c20StrategiaSection(fieldId, d) {
@@ -5596,8 +6625,7 @@ const App = (() => {
     // "avevo compilato la sezione ma nel documento è rimasto tutto su No").
     // Le risposte compilate qui vengono riportate nel §4.1 del documento.
     setTimeout(() => _loadCap20Strategia(fieldId), 0);
-    return `<div class="c20-section">
-      <div class="c20-section-hdr">STRATEGIA ANTINCENDIO (§4) — rispondi per misura</div>
+    return `${_c20Open(`Strategia antincendio (§4) — rispondi per misura`)}
       <div id="c20-strategia-${fieldId}" class="c20-strategia-body" style="padding:12px 16px">
         <div style="color:var(--gray-600);font-size:12px">Caricamento misure…</div>
       </div>
@@ -5620,11 +6648,10 @@ const App = (() => {
     }
     cont.innerHTML = domande.map((q, i) => {
       const val = risposte[i] || '';
-      const btn = (v, l) => `<button class="field-sn-btn${val === v ? ' field-sn-active' : ''}"
-        onclick="App.onCap20Strategia('${fieldId}',${i},'${v}')">${l}</button>`;
-      return `<div class="c20-field-row c20-field-row--full c20-strategia-row" style="align-items:flex-start">
-        <label class="c20-field-lbl" style="flex:1">${escHtml(q.testo || ('Misura ' + (i + 1)))}</label>
-        <span class="c20-sn-group">${btn('Si', 'Sì')}${btn('No', 'No')}${q.na ? btn('N/A', 'N/A') : ''}</span>
+      const opt = (v, l) => ({ label: l, pressed: val === v, onclick: `App.onCap20Strategia('${fieldId}',${i},'${v}')` });
+      return `<div class="p-row c20-strategia-row">
+        <div class="p-row__text">${escHtml(q.testo || ('Misura ' + (i + 1)))}</div>
+        <div class="p-row__control">${_segHtml([opt('Si', 'Sì'), opt('No', 'No')].concat(q.na ? [opt('N/A', 'N/A')] : []), { sm: true, label: q.testo || ('Misura ' + (i + 1)) })}</div>
       </div>`;
     }).join('');
   }
@@ -5636,10 +6663,8 @@ const App = (() => {
     const rows = document.querySelectorAll(`#c20-strategia-${fieldId} .c20-strategia-row`);
     const row = rows[idx];
     if (row) {
-      const btns = row.querySelectorAll('.field-sn-btn');
-      btns.forEach(b => b.classList.remove('field-sn-active'));
       const map = { 'Si': 0, 'No': 1, 'N/A': 2 };
-      if (btns[map[val]]) btns[map[val]].classList.add('field-sn-active');
+      _segSet(row.querySelector('.p-seg'), map[val]);
     }
     saveChapterDraft();
   }
@@ -5682,7 +6707,7 @@ const App = (() => {
     const sel = _c20GruppiSelezionati(area);
     const pos = sel.indexOf(nome);
     if (pos >= 0) sel.splice(pos, 1); else sel.push(nome);
-    area.gruppi_omogenei = sel.join('; ');
+    area.gruppi_omogenei = sel.join(', ');
     // Rebuild della sola riga chip (l'accordion resta aperto)
     const box = document.getElementById(`c20-gruppi-${fieldId}-${aIdx}`);
     if (box) {
@@ -5698,6 +6723,12 @@ const App = (() => {
     let html = `<div class="c20-area" id="c20-area-${fieldId}-${aIdx}">
       <div class="c20-area-hdr" onclick="App.toggleC20Area('${fieldId}',${aIdx})">
         <span>AREA OMOGENEA N° ${n}${desc}</span>
+        <span class="c20-area-acts">
+          <button type="button" class="c20-area-act" title="Duplica quest'area" aria-label="Duplica area omogenea ${n}"
+            onclick="event.stopPropagation();App.onCap20DupArea('${fieldId}',${aIdx})">${ic('copy', 15)}</button>
+          <button type="button" class="c20-area-act c20-area-act--del" title="Elimina quest'area" aria-label="Elimina area omogenea ${n}"
+            onclick="event.stopPropagation();App.onCap20DelArea('${fieldId}',${aIdx})">${ic('trash', 15)}</button>
+        </span>
         <span class="c20-toggle-icon">${ic(aIdx === 0 ? 'chevron_up' : 'chevron_down', 13)}</span>
       </div>
       <div class="c20-area-body${aIdx === 0 ? ' open' : ''}">
@@ -5705,6 +6736,11 @@ const App = (() => {
 
     // Basic info
     html += `
+      <div class="c20-field-row">
+        <label class="c20-field-lbl">Nome area</label>
+        <input class="c20-input" value="${escAttr(area.nome||'')}" placeholder="es. Unità operativa"
+          oninput="App.onCap20Field('${fieldId}',${aIdx},'nome',this.value)">
+      </div>
       <div class="c20-field-row">
         <label class="c20-field-lbl">Locale</label>
         <input class="c20-input" value="${escAttr(area.locale||'')}"
@@ -5718,21 +6754,11 @@ const App = (() => {
       ${_c20GruppiRow(fieldId, aIdx, area)}
       <div class="c20-field-row">
         <label class="c20-field-lbl">Area soggetta a CPI</label>
-        <span class="c20-sn-group">
-          <button class="field-sn-btn${area.cpi ? ' field-sn-active' : ''}"
-            onclick="App.onCap20Field('${fieldId}',${aIdx},'cpi',true)">Sì</button>
-          <button class="field-sn-btn${!area.cpi ? ' field-sn-active' : ''}"
-            onclick="App.onCap20Field('${fieldId}',${aIdx},'cpi',false)">No</button>
-        </span>
+        ${_segHtml([{ label: 'Sì', pressed: !!(area.cpi), onclick: `App.onCap20Field('${fieldId}',${aIdx},'cpi',true)` }, { label: 'No', pressed: !!(!area.cpi), onclick: `App.onCap20Field('${fieldId}',${aIdx},'cpi',false)` }], { sm: true })}
       </div>
       <div class="c20-field-row">
         <label class="c20-field-lbl">DPR 151/2011</label>
-        <span class="c20-sn-group">
-          <button class="field-sn-btn${area.dpr_rientra === 'rientra' ? ' field-sn-active' : ''}"
-            onclick="App.onCap20Field('${fieldId}',${aIdx},'dpr_rientra','rientra')">RIENTRA</button>
-          <button class="field-sn-btn${area.dpr_rientra !== 'rientra' ? ' field-sn-active' : ''}"
-            onclick="App.onCap20Field('${fieldId}',${aIdx},'dpr_rientra','non_rientra')">NON RIENTRA</button>
-        </span>
+        ${_segHtml([{ label: 'Rientra', pressed: !!(area.dpr_rientra === 'rientra'), onclick: `App.onCap20Field('${fieldId}',${aIdx},'dpr_rientra','rientra')` }, { label: 'Non rientra', pressed: !!(area.dpr_rientra !== 'rientra'), onclick: `App.onCap20Field('${fieldId}',${aIdx},'dpr_rientra','non_rientra')` }], { sm: true })}
       </div>
       <div class="c20-field-row c20-field-row--full">
         <label class="c20-field-lbl">Attività DPR 151/2011</label>
@@ -5762,8 +6788,7 @@ const App = (() => {
       'Sorgenti causate da attriti','Uso di fiamme libere (lavori a caldo)',
       'Possibile formazione di atmosfere esplosive'];
 
-    html += `<div class="c20-section">
-      <div class="c20-section-hdr">A — PERICOLI DI INCENDIO</div>
+    html += `${_c20Open(`A — Pericoli di incendio`)}
       <div class="c20-3col">`;
 
     html += `<div><div class="c20-col-hdr">Materiali combustibili</div>`;
@@ -5813,8 +6838,7 @@ const App = (() => {
       "La compartimentazione tra le aree non è idonea a evitare la propagazione dell'incendio",
       "L'aerazione, ventilazione e le superfici finestrate non sono sufficienti per smaltire fumi",
     ];
-    html += `<div class="c20-section">
-      <div class="c20-section-hdr">B — CONTESTO E AMBIENTE</div>
+    html += `${_c20Open(`B — Contesto e ambiente`)}
       <table class="c20-table">`;
     bLabels.forEach((lbl, i) => {
       html += _c20Row(lbl, _c20Sn(fieldId, aIdx, 'b', i, (area.b||[])[i]));
@@ -5830,8 +6854,7 @@ const App = (() => {
       "Persone che non hanno familiarità con i luoghi e con le relative vie di esodo",
       'Persone che possono essere incapaci di reagire prontamente in caso di incendio',
     ];
-    html += `<div class="c20-section">
-      <div class="c20-section-hdr">C — NUMERO E TIPOLOGIA OCCUPANTI</div>
+    html += `${_c20Open(`C — Numero e tipologia occupanti`)}
       <div class="c20-occ-row">
         <label>Lavoratori (nr):</label>
         <input type="number" class="c20-num" value="${area.num_lavoratori||0}"
@@ -5851,8 +6874,7 @@ const App = (() => {
       'Presenza di beni tutelati di valore storico, culturale, architettonico o artistico',
       'Presenza di beni di valore economico elevato (beni in deposito, in vendita, in esposizione)',
     ];
-    html += `<div class="c20-section">
-      <div class="c20-section-hdr">D — BENI ESPOSTI A RISCHI DI INCENDIO</div>
+    html += `${_c20Open(`D — Beni esposti a rischi di incendio`)}
       <table class="c20-table">`;
     dLabels.forEach((lbl, i) => {
       html += _c20Row(lbl, _c20Sn(fieldId, aIdx, 'd', i, (area.d||[])[i]));
@@ -5904,9 +6926,9 @@ const App = (() => {
       {key:'e5', label:'E5 — Misure per ridurre danni nei confronti di beni esposti a rischio', items:e5Labels},
     ];
 
-    html += `<div class="c20-section"><div class="c20-section-hdr">E — ELIMINAZIONE/RIDUZIONE PERICOLI INCENDI</div>`;
+    html += `${_c20Open(`E — Eliminazione/riduzione pericoli incendi`)}`;
     eSubs.forEach(({key, label, items}) => {
-      html += `<div class="c20-subsection-hdr">${escHtml(label)}</div>
+      html += `<div class="p-h3 c20-subsection-hdr">${escHtml(label)}</div>
         <table class="c20-table">`;
       items.forEach((lbl, i) => {
         html += _c20Row(lbl, _c20Sn(fieldId, aIdx, key, i, (area[key]||[])[i]));
@@ -5941,8 +6963,7 @@ const App = (() => {
     // Livello EFFETTIVO: quello indicato dal tecnico (cl.livello) ha la precedenza
     // sul calcolo (feedback 2026-10-13 — "deve leggere quello che indicano i tecnici").
     const livello = cl.livello || calcolato;
-    html += `<div class="c20-section">
-      <div class="c20-section-hdr">CLASSIFICAZIONE DEL LIVELLO DI RISCHIO</div>
+    html += `${_c20Open(`Classificazione del livello di rischio`)}
       <table class="c20-table">`;
     classifLabels.forEach((lbl, i) => {
       html += _c20Row(lbl, _c20Sn(fieldId, aIdx, 'cl_c', i, cl[`c${i+1}`]));
@@ -5954,17 +6975,128 @@ const App = (() => {
     html += `</table>
       <div class="c20-livello-row">
         <span class="c20-livello-lbl">Livello di rischio incendio (impostalo tu — suggerito dal calcolo: <b>${calcolato.toUpperCase()}</b>):</span>
-        <span class="c20-sn-group">
-          <button class="field-sn-btn${livello==='Basso' ? ' field-sn-active' : ''}"
-            onclick="App.onCap20Livello('${fieldId}',${aIdx},'Basso')">BASSO</button>
-          <button class="field-sn-btn${livello!=='Basso' ? ' field-sn-active' : ''}"
-            onclick="App.onCap20Livello('${fieldId}',${aIdx},'Non Basso')">NON BASSO</button>
-        </span>
+        ${_segHtml([{ label: 'BASSO', pressed: !!(livello==='Basso'), onclick: `App.onCap20Livello('${fieldId}',${aIdx},'Basso')` }, { label: 'NON BASSO', pressed: !!(livello!=='Basso'), onclick: `App.onCap20Livello('${fieldId}',${aIdx},'Non Basso')` }], { sm: true })}
       </div>
     </div>`;
 
+    html += _c20StrategiaAreaHtml(fieldId, aIdx, livello, n);
     html += `</div></div></div>`;
     return html;
+  }
+
+  // Strategia antincendio SPECIFICA DELL'AREA: si apre solo se il rischio è BASSO (struttura da definire: per ora spazio bianco).
+  // Se il rischio è NON BASSO l'area si chiude qui e la gestione dell'emergenza è unica, in fondo al capitolo.
+  function _c20StrategiaAreaHtml(fieldId, aIdx, livello, n) {
+    const basso = livello === 'Basso';
+    return `<div id="c20-strat-${fieldId}-${aIdx}" class="c20-strat-area">${basso
+      ? `${_c20Open(`Strategia antincendio dell'area ${n}`)}
+          ${_c20StratBody(fieldId, aIdx)}
+        </div>`
+      : `<div class="c20-strat-chiusa">${ic('check', 13)} Rischio non basso: per quest’area non si apre la strategia antincendio. Si passa alla gestione dell’emergenza, unica per tutte le aree, in fondo al capitolo.</div>`}</div>`;
+  }
+
+  function _c20SV(area, id, crea) {
+    if (!Array.isArray(area.strategia_voci)) { if (!crea) return null; area.strategia_voci = []; }
+    let v = area.strategia_voci.find(x => x && x.id === id);
+    if (!v && crea) {
+      let lab = '';
+      for (const b of C20_STRAT_CAT) for (const r of b.v) if (r[0] === id) lab = r[1];
+      v = { id, voce: lab, valore: null, numero: null, adeguamento_necessario: null, descrizione_intervento: '' };
+      area.strategia_voci.push(v);
+    }
+    return v;
+  }
+  function _c20StratConta(area) {
+    return (area.strategia_voci || []).filter(v => v && (v.valore === true || v.adeguamento_necessario === true)).length;
+  }
+  function _c20StratBody(fieldId, aIdx) {
+    const area = state.formValues[fieldId].aree[aIdx];
+    const tot = C20_STRAT_CAT.reduce((n, b) => n + b.v.length, 0);
+    const blocchi = C20_STRAT_CAT.map((b, bi) => {
+      const righe = b.v.map(r => {
+        const id = r[0], lab = r[1], conNum = r.length > 2;
+        const v = _c20SV(area, id, false) || {};
+        const on = v.valore === true || v.adeguamento_necessario === true;
+        const a = `'${fieldId}',${aIdx},'${id}'`;
+        return `<div class="c20-sv" data-id="${id}">
+          <div class="c20-sv__txt">${escHtml(lab)}</div>
+          <div class="c20-sv__ctl">
+            ${conNum ? `<label class="c20-sv__num"><span>n.</span><input type="number" min="0" value="${escAttr(v.numero ?? '')}" aria-label="Numero: ${escAttr(lab)}"
+              oninput="App.onCap20StratField(${a},'numero',this.value)"></label>` : ''}
+            <button type="button" role="checkbox" class="c20-adeg${on ? ' on' : ''}" aria-checked="${on}" aria-label="${escAttr(lab)}"
+              onclick="App.onCap20StratAdeg(${a},this)">Adeguamento necessario</button>
+          </div>
+        </div>`;
+      }).join('');
+      return `<div class="c20-sv-blk"><div class="c20-sv-blk__hd"><b>${escHtml(b.t)}</b><span>${escHtml(b.r)}</span></div>${righe}</div>`;
+    }).join('');
+    return `<div class="c20-sv-wrap">
+      <div class="c20-sv-sum">${ic('info', 14)} <span>${tot} punti. Spunta i punti indicati dal tecnico: nel Word compare una X, se non è spuntato resta vuoto. Tutto è modificabile e sovrascrive il JSON.</span>
+        <b class="c20-sv-cnt" id="c20-svcnt-${fieldId}-${aIdx}">${_c20StratConta(area)} da adeguare</b></div>
+      ${blocchi}
+    </div>`;
+  }
+  function onCap20StratField(fieldId, aIdx, id, key, val) {
+    const area = state.formValues[fieldId].aree[aIdx];
+    const v = _c20SV(area, id, true);
+    if (key === 'numero') v.numero = (val === '' ? null : Number(val));
+    else v[key] = val;
+    if (key === 'valore') {
+      const row = document.querySelector(`#c20-strat-${fieldId}-${aIdx} .c20-sv[data-id="${id}"] .p-seg`);
+      _segSet(row, val === true ? 0 : val === false ? 1 : 2);
+    }
+    saveChapterDraft();
+  }
+  function onCap20StratAdeg(fieldId, aIdx, id, btn) {
+    const area = state.formValues[fieldId].aree[aIdx];
+    const v = _c20SV(area, id, true);
+    const on = !(v.valore === true || v.adeguamento_necessario === true);
+    v.valore = on; v.adeguamento_necessario = on;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', on);
+        const c = document.getElementById(`c20-svcnt-${fieldId}-${aIdx}`);
+    if (c) c.textContent = `${_c20StratConta(area)} da adeguare`;
+    saveChapterDraft();
+  }
+
+  function _cap20AreaVuota(numero) {
+    return {
+      numero, nome: '', locale: '', descrizione: '', gruppi_omogenei: '', cpi: false,
+      dpr_rientra: 'non_rientra', dpr_attivita: '',
+      a_mat: [false,false,false,false,false,false,false,false,''],
+      a_sost: [false,false,false,false,false,false,false,false,false,false,false,''],
+      a_sorg: [false,false,false,false,false,false,false,false,''],
+      b: [false,false,false,false,false,false], num_lavoratori: 0, num_altri: 0,
+      c_tip: [false,false,false,false,false,false], d: [false,false],
+      e1: [false,false,false,false,false,false], e2: [false,false,false,false,false,false,false,false,false],
+      e3: [false,false,false,false,false], e4: [false,false,false], e5: [false,false],
+      classificazione: { c1:false,c2:false,c3:false,c4:false,c5:false,c6:false,c7:false,
+        v1:false,v2:false,v3:false,v4:false,v5:false,v6:false,v7:false, livello: 'Basso' },
+    };
+  }
+  function _cap20Rinumera(d) { (d.aree || []).forEach((a, i) => { a.numero = i + 1; }); }
+  function onCap20AddArea(fieldId) {
+    const d = state.formValues[fieldId]; if (!d) return;
+    d.aree = d.aree || [];
+    d.aree.push(_cap20AreaVuota(d.aree.length + 1));
+    state.c20Compact = false;
+    saveChapterDraft(); _updateCap20(fieldId);
+    setTimeout(() => document.getElementById(`c20-area-${fieldId}-${d.aree.length - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }
+  function onCap20DupArea(fieldId, aIdx) {
+    const d = state.formValues[fieldId]; if (!d || !d.aree[aIdx]) return;
+    const c = JSON.parse(JSON.stringify(d.aree[aIdx]));
+    c.nome = c.nome ? c.nome + ' (copia)' : '';
+    d.aree.splice(aIdx + 1, 0, c);
+    _cap20Rinumera(d); saveChapterDraft(); _updateCap20(fieldId);
+  }
+  function onCap20DelArea(fieldId, aIdx) {
+    const d = state.formValues[fieldId]; if (!d || !d.aree[aIdx]) return;
+    if (d.aree.length <= 1) { toast('Deve restare almeno un\'area omogenea', 'error'); return; }
+    const a = d.aree[aIdx];
+    if (!window.confirm(`Eliminare l'area omogenea n° ${a.numero || aIdx + 1}${a.nome ? ' — ' + a.nome : ''}?`)) return;
+    d.aree.splice(aIdx, 1);
+    _cap20Rinumera(d); saveChapterDraft(); _updateCap20(fieldId);
   }
 
   function toggleC20Area(fieldId, aIdx) {
@@ -5989,78 +7121,57 @@ const App = (() => {
     const idon = d.idoneita_tecnica || 'non_necessaria';
 
     let html = `<div class="c20-global">
-      <div class="c20-area-title">Gestione dell'Emergenza</div>
+      <div class="c20-area-title c20-global-title">${ic('shield', 16)} <span>Gestione dell'emergenza — unica per tutte le aree</span></div>
 
-      <div class="c20-section">
-        <div class="c20-section-hdr">NECESSITÀ PIANO DI EMERGENZA e PROVE DI EVACUAZIONE</div>
+      ${_c20Open(`Necessità piano di emergenza e prove di evacuazione`)}
         <table class="c20-table">
           <tr><td class="c20-lbl">Luoghi di lavoro ove sono occupati almeno 10 lavoratori</td>
-            <td class="c20-val"><span class="c20-sn-group">
-              <button class="field-sn-btn${pe.c1 ? ' field-sn-active' : ''}"
-                onclick="App.onCap20PE('${fieldId}','c1',true)">Sì</button>
-              <button class="field-sn-btn${!pe.c1 ? ' field-sn-active' : ''}"
-                onclick="App.onCap20PE('${fieldId}','c1',false)">No</button>
-            </span></td></tr>
+            <td class="c20-val">${_segHtml([{ label: 'Sì', pressed: !!(pe.c1), onclick: `App.onCap20PE('${fieldId}','c1',true)` }, { label: 'No', pressed: !!(!pe.c1), onclick: `App.onCap20PE('${fieldId}','c1',false)` }], { sm: true })}</td></tr>
           <tr><td class="c20-lbl">Luoghi di lavoro aperti al pubblico con presenza contemporanea >50 persone</td>
-            <td class="c20-val"><span class="c20-sn-group">
-              <button class="field-sn-btn${pe.c2 ? ' field-sn-active' : ''}"
-                onclick="App.onCap20PE('${fieldId}','c2',true)">Sì</button>
-              <button class="field-sn-btn${!pe.c2 ? ' field-sn-active' : ''}"
-                onclick="App.onCap20PE('${fieldId}','c2',false)">No</button>
-            </span></td></tr>
+            <td class="c20-val">${_segHtml([{ label: 'Sì', pressed: !!(pe.c2), onclick: `App.onCap20PE('${fieldId}','c2',true)` }, { label: 'No', pressed: !!(!pe.c2), onclick: `App.onCap20PE('${fieldId}','c2',false)` }], { sm: true })}</td></tr>
           <tr><td class="c20-lbl">Luoghi di lavoro che rientrano nell'allegato I al DPR 151/2011</td>
-            <td class="c20-val"><span class="c20-sn-group">
-              <button class="field-sn-btn${pe.c3 ? ' field-sn-active' : ''}"
-                onclick="App.onCap20PE('${fieldId}','c3',true)">Sì</button>
-              <button class="field-sn-btn${!pe.c3 ? ' field-sn-active' : ''}"
-                onclick="App.onCap20PE('${fieldId}','c3',false)">No</button>
-            </span></td></tr>
+            <td class="c20-val">${_segHtml([{ label: 'Sì', pressed: !!(pe.c3), onclick: `App.onCap20PE('${fieldId}','c3',true)` }, { label: 'No', pressed: !!(!pe.c3), onclick: `App.onCap20PE('${fieldId}','c3',false)` }], { sm: true })}</td></tr>
         </table>
         <div class="c20-pe-result">
           Piano di emergenza e prove di evacuazione:
           <strong>${necessario ? 'NECESSARI' : 'Non necessari'}</strong>
+          <span class="c20-pe-ovr">${_segHtml([
+            { label: 'Necessari', pressed: necessario, onclick: `App.onCap20PEOvr('${fieldId}',true)` },
+            { label: 'Non necessari', pressed: !necessario, onclick: `App.onCap20PEOvr('${fieldId}',false)` }], { sm: true, label: 'Esito piano di emergenza (modificabile)' })}</span>
         </div>
       </div>
 
-      <div class="c20-section">
-        <div class="c20-section-hdr">LIVELLO DI RISCHIO AI FINI DELLA FORMAZIONE ANTINCENDIO</div>
-        <div class="c20-lf-row">
-          ${[1,2,3].map(l=>`<button class="c20-lf-btn ${lf===String(l)?'c20-lf-btn--active':''}"
-            onclick="App.onCap20LF('${fieldId}',${l})">LIVELLO ${l}</button>`).join('')}
-        </div>
+      ${_c20Open(`Livello di rischio ai fini della formazione antincendio`)}
         <div class="c20-lf-groups">
-          ${[1,2,3].map(l=>`
-          <div class="c20-field-row">
-            <label class="c20-field-lbl">Gruppi LIVELLO ${l}:</label>
-            <input class="c20-input" value="${escAttr(d['gruppi_livello_'+l]||'')}"
-              oninput="App.onCap20Global('${fieldId}','gruppi_livello_${l}',this.value)">
-          </div>`).join('')}
+          ${[1,2,3].map(l => {
+            const on = (d.livelli_formazione || [String(lf)]).map(String).includes(String(l));
+            return `<div class="p-row">
+              <div class="p-row__text">Livello ${l}<span class="p-row__note">Se più gruppi hanno lo stesso livello si stampa una riga sola; con livelli diversi, una riga per livello</span></div>
+              <div class="p-row__control">${_segHtml([
+                { label: 'Presente', pressed: on, onclick: `App.onCap20LF('${fieldId}',${l},true)` },
+                { label: 'No', pressed: !on, onclick: `App.onCap20LF('${fieldId}',${l},false)` }], { sm: true, label: 'Livello ' + l })}</div>
+            </div>
+            <div class="c20-field-row">
+              <label class="c20-field-lbl">Gruppi LIVELLO ${l}:</label>
+              <input class="c20-input" value="${escAttr(d['gruppi_livello_'+l]||'')}" placeholder="es. Autoriparatori, Addetti magazzino"
+                oninput="App.onCap20Global('${fieldId}','gruppi_livello_${l}',this.value)">
+            </div>`; }).join('')}
         </div>
       </div>
 
-      <div class="c20-section">
-        <div class="c20-section-hdr">IDONEITÀ TECNICA DEGLI ADDETTI AL SERVIZIO ANTINCENDIO</div>
-        <div class="c20-idon-row">
-          <button class="c20-idon-btn ${idon==='necessaria'?'c20-idon-btn--active':''}"
-            onclick="App.onCap20Global('${fieldId}','idoneita_tecnica','necessaria')">Necessaria</button>
-          <button class="c20-idon-btn ${idon!=='necessaria'?'c20-idon-btn--active':''}"
-            onclick="App.onCap20Global('${fieldId}','idoneita_tecnica','non_necessaria')">Non necessaria</button>
-        </div>
+      ${_c20Open(`Idoneità tecnica degli addetti al servizio antincendio`)}
+        <div class="c20-idon-row">${_segHtml([
+          { label: 'Necessaria', pressed: idon === 'necessaria', onclick: `App.onCap20Idon('${fieldId}','necessaria',this)` },
+          { label: 'Non necessaria', pressed: idon !== 'necessaria', onclick: `App.onCap20Idon('${fieldId}','non_necessaria',this)` }],
+          { label: 'Idoneità tecnica' })}</div>
       </div>
 
-      <div class="c20-section">
-        <div class="c20-section-hdr">CANTIERI</div>
+      ${_c20Open(`Cantieri`)}
         <div class="c20-field-row">
           <label class="c20-field-lbl">Sono presenti cantieri temporanei o mobili?</label>
-          <span class="c20-sn-group">
-            <button class="field-sn-btn${d.has_cantieri ? ' field-sn-active' : ''}"
-              onclick="App.onCap20Global('${fieldId}','has_cantieri',true)">Sì</button>
-            <button class="field-sn-btn${!d.has_cantieri ? ' field-sn-active' : ''}"
-              onclick="App.onCap20Global('${fieldId}','has_cantieri',false)">No</button>
-          </span>
+          ${_segHtml([{ label: 'Sì', pressed: !!(d.has_cantieri), onclick: `App.onCap20Global('${fieldId}','has_cantieri',true)` }, { label: 'No', pressed: !!(!d.has_cantieri), onclick: `App.onCap20Global('${fieldId}','has_cantieri',false)` }], { sm: true })}
         </div>
       </div>
-      ${_c20StrategiaSection(fieldId, d)}
     </div>`;
     return html;
   }
@@ -6092,6 +7203,7 @@ const App = (() => {
           : [defaultArea],
         piano_emergenza: {c1:false, c2:false, c3:false, necessario:false, ...(d.piano_emergenza||{})},
         livello_formazione: d.livello_formazione || '1',
+        livelli_formazione: (Array.isArray(d.livelli_formazione) && d.livelli_formazione.length) ? d.livelli_formazione.map(String) : [String(d.livello_formazione || '1')],
         gruppi_livello_1: d.gruppi_livello_1 || '',
         gruppi_livello_2: d.gruppi_livello_2 || '',
         gruppi_livello_3: d.gruppi_livello_3 || '',
@@ -6102,15 +7214,6 @@ const App = (() => {
     }
   }
 
-  function _reRenderCap20(fieldId) {
-    const wrapper = document.querySelector(`[data-field-id="${fieldId}"]`);
-    if (!wrapper) return;
-    const d = state.formValues[fieldId];
-    wrapper.querySelector('.c20-editor').outerHTML = buildCap20Editor(fieldId, d) || '';
-    // re-render inline
-    const el = wrapper.querySelector('.c20-editor');
-    if (el) el.outerHTML = buildCap20Editor(fieldId, d);
-  }
 
   function _updateCap20(fieldId) {
     const wrapper = document.querySelector(`[data-field-id="${fieldId}"]`);
@@ -6123,7 +7226,7 @@ const App = (() => {
 
   function onCap20Field(fieldId, aIdx, key, value) {
     state.formValues[fieldId].aree[aIdx][key] = value;
-    if (key === 'cpi' || key === 'dpr_rientra') _refreshCap20Btns(fieldId, aIdx, key, value);
+    if (key === 'cpi' || key === 'dpr_rientra') { _refreshCap20Btns(fieldId, aIdx, key, value); _c20SyncC1(fieldId, aIdx); }
     if (key === 'num_lavoratori' || key === 'num_altri') {
       // Auto-update piano emergenza c1
       const total = state.formValues[fieldId].aree.reduce((s,a)=>s+(a.num_lavoratori||0),0);
@@ -6145,19 +7248,12 @@ const App = (() => {
       if (!area[section]) area[section] = [];
       area[section][idx] = value;
     }
-    // Update button visuals: i bottoni di _c20Sn hanno classe field-sn-btn (no
-    // id) → li localizziamo dall'onclick e togglamo 'field-sn-active'. (Bug
-    // 2026-10-09: prima si cercava un id inesistente → il click non evidenziava
-    // nulla e il capitolo sembrava "bloccato".)
+    // Aggiorna il selettore: i bottoni non hanno id → si trovano dall'onclick e si imposta aria-pressed
+    // (bug 2026-10-09: prima si cercava un id inesistente e il click non evidenziava nulla).
     const siSel = `[onclick="App.onCap20Sn('${fieldId}',${aIdx},'${section}',${idx},true)"]`;
     const anchor = document.querySelector(siSel);
-    const grp = anchor ? anchor.closest('.c20-sn-group') : null;
-    if (grp) {
-      const btns = grp.querySelectorAll('.field-sn-btn');
-      btns.forEach(b => b.classList.remove('field-sn-active'));
-      if (btns[0] && value === true) btns[0].classList.add('field-sn-active');
-      if (btns[1] && value === false) btns[1].classList.add('field-sn-active');
-    }
+    const grp = anchor ? anchor.closest('.p-seg') : null;
+    if (grp) _segSet(grp, value === true ? 0 : (value === false ? 1 : -1));
     // Update livello display if classification changed
     if (section === 'cl_c' || section === 'cl_v') _refreshLivelloDisplay(fieldId, aIdx);
     saveChapterDraft();
@@ -6176,12 +7272,12 @@ const App = (() => {
     const livello = state.formValues[fieldId].aree[aIdx].classificazione.livello || 'Basso';
     // Aggiorna i due bottoni BASSO / NON BASSO del selettore livello.
     const btn = document.querySelector(`[onclick="App.onCap20Livello('${fieldId}',${aIdx},'Basso')"]`);
-    const grp = btn ? btn.closest('.c20-sn-group') : null;
-    if (grp) {
-      const btns = grp.querySelectorAll('.field-sn-btn');
-      btns.forEach(b => b.classList.remove('field-sn-active'));
-      if (btns[0] && livello === 'Basso') btns[0].classList.add('field-sn-active');
-      if (btns[1] && livello !== 'Basso') btns[1].classList.add('field-sn-active');
+    const grp = btn ? btn.closest('.p-seg') : null;
+    if (grp) _segSet(grp, livello === 'Basso' ? 0 : 1);
+    const box = document.getElementById(`c20-strat-${fieldId}-${aIdx}`);
+    if (box) {
+      const a = state.formValues[fieldId].aree[aIdx];
+      box.outerHTML = _c20StrategiaAreaHtml(fieldId, aIdx, livello, a.numero || (aIdx + 1));
     }
   }
 
@@ -6200,60 +7296,93 @@ const App = (() => {
   }
 
   function _refreshCap20Btns(fieldId, aIdx, key, value) {
-    // I bottoni (cpi / dpr_rientra) hanno classe field-sn-btn e nessun id → si
-    // localizzano dall'onclick esatto e si evidenzia quello cliccato (bug
-    // 2026-10-09: prima si cercavano id inesistenti → nessun feedback visivo).
+    // I bottoni (cpi / dpr_rientra) non hanno id → si trovano dall'onclick esatto e si imposta aria-pressed.
     const lit = (value === true) ? 'true'
       : (value === false) ? 'false' : `'${value}'`;
     const sel = `[onclick="App.onCap20Field('${fieldId}',${aIdx},'${key}',${lit})"]`;
     const btn = document.querySelector(sel);
-    const grp = btn ? btn.closest('.c20-sn-group') : null;
+    const grp = btn ? btn.closest('.p-seg') : null;
     if (grp) {
-      grp.querySelectorAll('.field-sn-btn').forEach(b => b.classList.remove('field-sn-active'));
-      if (btn) btn.classList.add('field-sn-active');
+      grp.querySelectorAll('.p-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
     }
   }
 
   function _refreshCap20PE(fieldId) {
     const pe = state.formValues[fieldId].piano_emergenza;
-    pe.necessario = pe.c1 || pe.c2 || pe.c3;
+    if (!pe.manuale) pe.necessario = !!(pe.c1 || pe.c2 || pe.c3);
     const resultEl = document.querySelector('.c20-pe-result strong');
-    if (resultEl) resultEl.textContent = pe.necessario ? 'NECESSARI' : 'Non necessari';
+    if (resultEl) resultEl.textContent = pe.necessario ? 'Necessari' : 'Non necessari';
+    const ov = document.querySelector(`[onclick*="onCap20PEOvr('${fieldId}',true)"]`);
+    if (ov) _segSet(ov.closest('.p-seg'), pe.necessario ? 0 : 1);
     ['c1','c2','c3'].forEach(k => {
       const si = document.querySelector(`[onclick*="onCap20PE('${fieldId}','${k}',true)"]`);
       const no = document.querySelector(`[onclick*="onCap20PE('${fieldId}','${k}',false)"]`);
-      if (si) si.className = `c20-sn${pe[k] ? ' c20-sn--si' : ''}`;
-      if (no) no.className = `c20-sn${!pe[k] ? ' c20-sn--no' : ''}`;
+      _segSet((si || no)?.closest('.p-seg'), pe[k] ? 0 : 1);
     });
   }
 
   function onCap20PE(fieldId, key, value) {
     state.formValues[fieldId].piano_emergenza[key] = value;
+    state.formValues[fieldId].piano_emergenza.manuale = false;   // cambiando un criterio torna il calcolo
     state.formValues[fieldId].piano_emergenza.necessario =
       ['c1','c2','c3'].some(k => state.formValues[fieldId].piano_emergenza[k]);
     _refreshCap20PE(fieldId);
+    saveChapterDraft();
+  }
+  function onCap20PEOvr(fieldId, necessario) {
+    const pe = state.formValues[fieldId].piano_emergenza;
+    pe.necessario = !!necessario; pe.manuale = true;
+    _refreshCap20PE(fieldId);
+    saveChapterDraft();
   }
 
-  function onCap20LF(fieldId, livello) {
-    state.formValues[fieldId].livello_formazione = String(livello);
-    document.querySelectorAll(`#c20-${fieldId} .c20-lf-btn`).forEach((btn, i) => {
-      btn.className = `c20-lf-btn${String(i+1) === String(livello) ? ' c20-lf-btn--active' : ''}`;
-    });
+  function onCap20LF(fieldId, livello, presente) {
+    const d = state.formValues[fieldId];
+    let lst = (Array.isArray(d.livelli_formazione) ? d.livelli_formazione : [String(d.livello_formazione || '1')]).map(String);
+    const l = String(livello);
+    lst = lst.filter(x => x !== l);
+    if (presente) lst.push(l);
+    if (!lst.length) lst = [l];                    // almeno un livello
+    lst = [...new Set(lst)].sort();
+    d.livelli_formazione = lst;
+    d.livello_formazione = lst[lst.length - 1];    // compatibilità: il più alto
+    saveChapterDraft();
+    _updateCap20(fieldId);
+  }
+
+  function onCap20Idon(fieldId, valore, btn) {
+    state.formValues[fieldId].idoneita_tecnica = valore;
+    const grp = btn && btn.closest('.p-seg');
+    if (grp) grp.querySelectorAll('.p-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    saveChapterDraft();
+  }
+
+  // «Area soggetta a CPI» (o DPR 151 «Rientra») → nella classificazione compare in automatico
+  // «L'azienda rientra in quelle elencate nel DPR 151/2011» (riga c1) e il livello si ricalcola.
+  function _c20SyncC1(fieldId, aIdx) {
+    const a = state.formValues[fieldId].aree[aIdx];
+    const cl = a.classificazione || (a.classificazione = {});
+    const dovuto = !!(a.cpi || a.dpr_rientra === 'rientra');
+    if (dovuto && !cl.c1) { cl.c1 = true; cl._c1_auto = true; }
+    else if (!dovuto && cl.c1 && cl._c1_auto) { cl.c1 = false; cl._c1_auto = false; }
+    else return false;
+    _autoCalcLivello(fieldId, aIdx);
+    const anchor = document.querySelector(`[onclick="App.onCap20Sn('${fieldId}',${aIdx},'cl_c',0,true)"]`);
+    const grp = anchor ? anchor.closest('.p-seg') : null;
+    if (grp) _segSet(grp, cl.c1 ? 0 : 1);
+    _refreshLivelloDisplay(fieldId, aIdx);
+    return true;
   }
 
   function onCap20Global(fieldId, key, value) {
     state.formValues[fieldId][key] = value;
     if (key === 'idoneita_tecnica') {
-      document.querySelectorAll(`#c20-${fieldId} .c20-idon-btn`).forEach(btn => {
-        const isNec = btn.textContent.trim().toLowerCase().includes('non') ? 'non_necessaria' : 'necessaria';
-        btn.className = `c20-idon-btn${value === isNec ? ' c20-idon-btn--active' : ''}`;
-      });
+      _segSet(document.querySelector(`#c20-${fieldId} .c20-idon-row .p-seg`), value === 'necessaria' ? 0 : 1);
     }
     if (key === 'has_cantieri') {
       const si = document.querySelector(`[onclick*="onCap20Global('${fieldId}','has_cantieri',true)"]`);
       const no = document.querySelector(`[onclick*="onCap20Global('${fieldId}','has_cantieri',false)"]`);
-      if (si) si.className = `c20-sn${value  ? ' c20-sn--si' : ''}`;
-      if (no) no.className = `c20-sn${!value ? ' c20-sn--no' : ''}`;
+      _segSet((si || no)?.closest('.p-seg'), value ? 0 : 1);
     }
   }
 
@@ -6372,21 +7501,6 @@ const App = (() => {
 
   // Costruisce un menu a tendina dei gruppi disponibili (o un input testo di
   // fallback se il JSON non ha gruppi). `onChangeAttr` è il codice JS per onchange.
-  function _groupSelectHtml(current, onChangeAttr, placeholder, cls) {
-    const names = _availableGroupNames();
-    const klass = cls || 'field-select';
-    if (!names.length) {
-      return `<input class="${klass}" type="text" value="${escAttr(current || '')}"
-        onchange="${onChangeAttr}" placeholder="${escAttr(placeholder || 'Nome gruppo omogeneo')}">`;
-    }
-    const opts = [...names];
-    if (current && !opts.includes(current)) opts.unshift(current);
-    const optHtml = [`<option value="">— ${escHtml(placeholder || 'Seleziona gruppo')} —</option>`]
-      .concat(opts.map(nm =>
-        `<option value="${escAttr(nm)}"${nm === current ? ' selected' : ''}>${escHtml(nm)}</option>`))
-      .join('');
-    return `<select class="${klass}" onchange="${onChangeAttr}">${optHtml}</select>`;
-  }
 
   // Etichetta breve della variante demografica (sesso + fascia d'età).
   function _c6VarLabel(v) {
@@ -6605,14 +7719,11 @@ const App = (() => {
   // Banner "approccio" a tendina: 2 righe di riassunto SEMPRE visibili + una
   // spiegazione approfondita (per un tecnico nuovo) dentro un <details>.
   function _apprBanner(cls, badge, summary, moreHtml) {
-    return `<details class="appr-box appr-box--${cls}">
-      <summary class="appr-head">
-        <span class="appr-badge">${badge}</span>
-        <span class="appr-sum">${summary}</span>
-        <span class="appr-caret" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-        </span>
-      </summary>
+    const tone = ({ template: 'info', libera: 'success', misto: 'warning', vuoto: 'warning' })[cls] || 'info';
+    const titolo = String(badge || '').trim();
+    const t = titolo ? titolo.charAt(0).toUpperCase() + titolo.slice(1).toLowerCase() + '.' : '';
+    return `<details class="appr-box">
+      <summary class="appr-head">${_alertH(tone, t, summary, `<span class="appr-caret" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>`)}</summary>
       <div class="appr-more">${moreHtml}</div>
     </details>`;
   }
@@ -6674,7 +7785,7 @@ const App = (() => {
 
     return `<div class="c6-editor" id="c6-editor-${fieldId}">
       ${banner}
-      <div class="c6-intro"><div class="c6-intro-t">Come si usa la sezione?</div>Apri ogni <b>gruppo omogeneo</b>: sotto trovi le <b>informazioni scritte dal tecnico esterno</b> (mansione, attività, addetti e i carichi valutati) per aiutarti a scegliere. In base a queste, seleziona le <b>movimentazioni</b> svolte e, per ciascuna, le <b>varianti demografiche</b> (sesso ed età). Ogni variante genera una scheda di valutazione (n° <b>N-S</b>); ogni movimentazione un foglio di calcolo del trasporto (n° <b>N-T</b>).</div>
+      ${_alertH('info', 'Come si usa la sezione?', `Apri ogni <b>gruppo omogeneo</b>: sotto trovi le <b>informazioni scritte dal tecnico esterno</b> (mansione, attività, addetti e i carichi valutati) per aiutarti a scegliere. In base a queste, seleziona le <b>movimentazioni</b> svolte e, per ciascuna, le <b>varianti demografiche</b> (sesso ed età). Ogni variante genera una scheda di valutazione (n° <b>N-S</b>); ogni movimentazione un foglio di calcolo del trasporto (n° <b>N-T</b>).`)}
       ${gruppi.map((g, gi) => _buildC6Gruppo(fieldId, gi, g, cat)).join('')}
       <div class="c6-tot">Totale: <b>${totSchede}</b> scheda/e di valutazione selezionata/e</div>
     </div>`;
@@ -6695,10 +7806,15 @@ const App = (() => {
       ${_cap6Override().includes(g.nome) ? `<div class="c6-ovr">
         <span>Per questo gruppo il tecnico esterno aveva fatto una <b>valutazione specifica</b>: qui si usano invece i modelli del catalogo.</span>
         <button type="button" class="c6n-group-tpl" onclick="App.cap6UsaTemplate('${fieldId}', 0, false, ['${escAttr(g.nome)}'])">Torna alla valutazione specifica</button></div>` : ''}
+      <div class="c6-sec-wrap">
+      ${_secOpen('blue', 'file_text', 'Informazioni del tecnico', 'Mansione, attività e carichi indicati nel sopralluogo')}
       ${_c6InfoPanel(g)}
-      <div class="c6-mov-hdr">Seleziona le movimentazioni svolte e le varianti (sesso · età)</div>
+      ${_secClose()}
+      ${_secOpen('green', 'check', 'Movimentazioni svolte', 'Scegli le movimentazioni e le varianti (sesso · età)')}
       <div class="c6-mov-list">
         ${cat.map(m => _buildC6MovRow(fieldId, gi, g, m)).join('')}
+      </div>
+      ${_secClose()}
       </div>
     </details>`;
   }
@@ -6804,10 +7920,10 @@ const App = (() => {
     if (!schede.length) {
       const mod = _cap6Modalita();
       if (mod === 'template' || mod === 'misto') {
-        box.innerHTML = `<div class="cap2-section-label">Schede di calcolo</div>
+        box.innerHTML = `<div class="p-h3 cap2-section-label">Schede di calcolo</div>
           <p class="cap14-note">Approccio <b>template</b>: le schede di calcolo vengono lette dai modelli del catalogo e <b>disegnate in modo nativo all'esportazione</b> (nessun Excel). Seleziona movimentazioni e varianti qui sopra.</p>${_cap6AddHtml(fieldId)}`;
       } else {
-        box.innerHTML = `<div class="cap2-section-label">Schede di calcolo</div>
+        box.innerHTML = `<div class="p-h3 cap2-section-label">Schede di calcolo</div>
           <p class="cap14-note">Nessuna valutazione specifica nel file del cliente. Scegli i template qui sopra oppure aggiungi una valutazione specifica.</p>${_cap6AddHtml(fieldId)}`;
       }
       return;
@@ -6855,14 +7971,14 @@ const App = (() => {
             <b>Aggiungi una scheda S a questa movimentazione</b> (si aggancia alla stessa scheda T):
             <select id="c6add-sex-${g.mov}"><option value="M">Maschi</option><option value="F">Femmine</option></select>
             <select id="c6add-eta-${g.mov}"><option value="20-45">20–45 anni</option><option value="altro">Oltre 45 anni</option></select>
-            <button type="button" class="btn btn-outline btn-sm" onclick="App.cap6AddS(${g.mov})">+ Aggiungi scheda S</button>
+            ${_addRowH(`App.cap6AddS(${g.mov})`, 'Aggiungi scheda S')}
             <button type="button" class="btn btn-ghost btn-sm c6n-delmov" onclick="App.cap6DelMov(${g.mov})">Elimina movimentazione</button>
           </div>` : ''}
         </div>
       </details>`;
     }).join('');
 
-    box.innerHTML = `<div class="cap2-section-label">Schede di calcolo — MMC</div>
+    box.innerHTML = `<div class="p-h3 cap2-section-label">Schede di calcolo — MMC</div>
       ${groupsHtml}
       ${_cap6AddHtml(fieldId)}
       ${schede.some(x => x.origine === 'libera') ? '<div style="margin:6px 0"><button type="button" class="btn btn-ghost btn-sm" onclick="App.cap6Ripristina()">↺ Ripristina le schede originali</button></div>' : ''}
@@ -6927,11 +8043,6 @@ const App = (() => {
     _renderCap6MisureModal();
   }
 
-  function _c6mSelOf(mov) {
-    // selezione corrente per una movimentazione, come mappa key→bool|array
-    const m = (state.cap6Misure.movimentazioni || []).find(x => String(x.mov) === String(mov));
-    return (m && m.selezione) || {};
-  }
 
   function _cap6MisCatHtml(mov, cat, sel) {
     const v = sel[cat.key];
@@ -7100,6 +8211,7 @@ const App = (() => {
         ${_cap6ManualeHtml(s)}
         ${s.origine === 'libera' ? `<button type="button" class="c6n-x" title="Elimina questa scheda S" onclick="App.cap6DelS(${i})">✕</button>` : ''}
       </div>
+      ${_cap6VuotiHtml(s)}
       ${_cap6DatiTecnicoHtml(s, 'S')}
       <div class="c6n-row2">
         <label class="c6n-f c6n-wide"><span>Descrizione attività</span>
@@ -7136,6 +8248,7 @@ const App = (() => {
         <span class="c6n-hdr-t">Trasporto in piano</span>
         ${_cap6ManualeHtml(s)}
       </div>
+      ${_cap6VuotiHtml(s)}
       ${_cap6DatiTecnicoHtml(s, 'T')}
       <div class="c6n-row2">
         <label class="c6n-f${_c6Miss(s, 'peso')}"><span>Peso dell'oggetto (kg)</span>
@@ -7175,7 +8288,7 @@ const App = (() => {
     const inp = (id, lbl, type, ph) => `<label class="c6n-f"><span>${lbl}</span>
       <input type="${type || 'text'}" ${type === 'number' ? 'step="any"' : ''} id="c6a-${id}-${fieldId}" placeholder="${ph || ''}"></label>`;
     return `<div class="c7n-add">
-      <button type="button" class="btn btn-outline" onclick="App.cap6ToggleAdd('${fieldId}')">+ Aggiungi valutazione specifica</button>
+      ${_addBlockH(`App.cap6ToggleAdd('${fieldId}')`, 'Aggiungi valutazione specifica')}
       <div class="c7n-add-form" id="c6a-form-${fieldId}" hidden>
         <div class="c6n-row2">
           <label class="c6n-f"><span>Gruppo omogeneo</span><select id="c6a-gr-${fieldId}">${opts || '<option value="">—</option>'}</select></label>
@@ -7417,13 +8530,94 @@ const App = (() => {
     saveChapterDraft();
   }
 
+  /* ── Strumenti di misura aggiunti dal tecnico (salvati in locale: restano per sempre) ── */
+  async function _strumentiCarica() {
+    try { const r = await call('strumenti_lista'); state.strumenti = (r && r.strumenti) || { fonometri: [], vibrometri: [] }; }
+    catch (e) { state.strumenti = state.strumenti || { fonometri: [], vibrometri: [] }; }
+  }
+  const _strCustom = k => ((state.strumenti || {})[k] || []);
+  const STR_SCHEMA = {
+    fonometri: { titolo: 'fonometro', gruppi: [
+      ['fonometro', 'Fonometro', [['marca', 'Marca e modello'], ['matricola', 'N. matricola'], ['data', 'Data taratura'], ['cert', 'Certificato di taratura n.'], ['registro', 'Registro di laboratorio']]],
+      ['calibratore', 'Calibratore', [['marca', 'Marca e modello'], ['matricola', 'N. matricola'], ['data', 'Data taratura'], ['cert', 'Certificato di taratura n.'], ['registro', 'Registro di laboratorio']]]] },
+    vibrometri: { titolo: 'vibrometro', gruppi: [
+      ['vibrometro', 'Vibrometro multicanale', [['modello', 'Modello e matricola']]],
+      ['hav', 'Accelerometro mano-braccio', [['modello', 'Modello'], ['data', 'Data taratura'], ['matricola', 'N. matricola'], ['cert', 'Certificato di taratura n.'], ['registro', 'Registro di laboratorio']]],
+      ['wbv', 'Accelerometro corpo intero', [['modello', 'Modello'], ['data', 'Data taratura'], ['matricola', 'N. matricola'], ['cert', 'Certificato di taratura n.'], ['registro', 'Registro di laboratorio']]]] },
+  };
+  function strumentoApri(kind, fieldId, sid) {
+    const sch = STR_SCHEMA[kind]; if (!sch) return;
+    const cur = sid ? (_strCustom(kind).find(x => x.id === sid) || {}) : {};
+    const campi = sch.gruppi.map(([gk, gl, fs]) => `
+      <div class="strm-grp"><div class="strm-gt">${escHtml(gl)}</div>
+        <div class="strm-grid">${fs.map(([fk, fl]) => `
+          <label class="strm-f"><span>${escHtml(fl)}</span>
+            <input type="text" data-g="${gk}" data-k="${fk}" value="${escAttr(((cur[gk] || {})[fk]) || '')}"></label>`).join('')}</div></div>`).join('');
+    const classe = kind === 'fonometri' ? `
+      <label class="strm-f"><span>Classe di precisione</span>
+        <select id="strm-classe"><option value="I"${cur.classe !== 'II' ? ' selected' : ''}>Classe I</option><option value="II"${cur.classe === 'II' ? ' selected' : ''}>Classe II</option></select></label>` : '';
+    const ov = document.createElement('div'); ov.className = 'strm-overlay'; ov.id = 'strm-overlay';
+    ov.innerHTML = `<div class="strm-box" role="dialog" aria-label="Nuovo ${sch.titolo}">
+      <div class="strm-hd"><b>${sid ? 'Modifica' : 'Aggiungi'} ${sch.titolo}</b>
+        <button type="button" class="ck-x" onclick="document.getElementById('strm-overlay').remove()">✕</button></div>
+      <div class="strm-bd">
+        <label class="strm-f"><span>Nome dello strumento (come comparirà nell'elenco)</span>
+          <input type="text" id="strm-label" value="${escAttr(cur.label || '')}" placeholder="${kind === 'fonometri' ? 'Es. Fonometro Mario Rossi' : 'Es. Vibrometro Mario Rossi'}"></label>
+        ${classe}${campi}
+        <p class="strm-note">Resta salvato su questo computer: lo ritrovi in tutti i clienti e dopo ogni aggiornamento.</p>
+      </div>
+      <div class="strm-ft">
+        ${sid ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-right:auto;color:#b42318" onclick="App.strumentoElimina('${kind}','${fieldId}','${sid}')">Elimina</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('strm-overlay').remove()">Annulla</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="App.strumentoSalva('${kind}','${fieldId}','${sid || ''}')">Salva strumento</button>
+      </div></div>`;
+    document.body.appendChild(ov);
+    document.getElementById('strm-label')?.focus();
+  }
+  async function strumentoSalva(kind, fieldId, sid) {
+    const lab = (document.getElementById('strm-label')?.value || '').trim();
+    if (!lab) { toast('Scrivi il nome dello strumento', 'error'); return; }
+    const o = { id: sid || '', label: lab };
+    if (kind === 'fonometri') o.classe = document.getElementById('strm-classe')?.value || 'I';
+    document.querySelectorAll('#strm-overlay input[data-g]').forEach(i => { (o[i.dataset.g] = o[i.dataset.g] || {})[i.dataset.k] = i.value.trim(); });
+    const r = await call('strumenti_salva', kind, o);
+    if (!r || r.error) { toast(r?.error || 'Salvataggio non riuscito', 'error'); return; }
+    state.strumenti = r.strumenti;
+    document.getElementById('strm-overlay')?.remove();
+    _strumentoScegli(kind, fieldId, r.strumento.id);
+    toast('Strumento salvato su questo computer', 'success');
+  }
+  async function strumentoElimina(kind, fieldId, sid) {
+    if (!confirm('Eliminare questo strumento dall\'elenco?')) return;
+    const r = await call('strumenti_elimina', kind, sid);
+    if (!r || r.error) { toast(r?.error || 'Eliminazione non riuscita', 'error'); return; }
+    state.strumenti = r.strumenti;
+    document.getElementById('strm-overlay')?.remove();
+    _strumentoScegli(kind, fieldId, '');
+  }
+  // seleziona lo strumento nel capitolo (10 = fonometro, 11 = vibrometro) e ridisegna la maschera
+  function _strumentoScegli(kind, fieldId, sid) {
+    const ed = state.formValues[fieldId]; if (!ed) return;
+    const obj = sid ? _strCustom(kind).find(x => x.id === sid) : null;
+    ed.strumenti_custom = (ed.strumenti_custom || []).filter(x => x.id !== sid);
+    if (obj) ed.strumenti_custom.push(obj);
+    if (kind === 'fonometri') { if (sid || String(ed.fonometro_tipo || '').startsWith('CUSTOM_')) ed.fonometro_tipo = sid; _c10Rebuild(fieldId); }
+    else { if (sid || String(ed.accelerometro || '').startsWith('CUSTOM_')) ed.accelerometro = sid || '9'; _c11Rebuild(fieldId); }
+  }
+  function _strBtns(kind, fieldId, selId) {
+    const nome = STR_SCHEMA[kind].titolo;
+    const mod = String(selId || '').startsWith('CUSTOM_')
+      ? `<button type="button" class="btn btn-ghost btn-sm" onclick="App.strumentoApri('${kind}','${fieldId}','${selId}')">Modifica questo ${nome}</button>` : '';
+    return `<div class="strm-actions"><button type="button" class="btn btn-outline btn-sm" onclick="App.strumentoApri('${kind}','${fieldId}','')">+ Aggiungi nuovo ${nome}</button>${mod}</div>`;
+  }
+
   function buildCap10Editor(fieldId, data) {
     const ed = state.formValues[fieldId] || {};
     const fonId = ed.fonometro_tipo || '';
     const gruppi = ed.gruppi_omogenei || [];
     const prescrizioni = ed.prescrizioni || {};
 
-    const optsFon = C10_FONOMETRI.map(f =>
+    const optsFon = C10_FONOMETRI.concat(_strCustom('fonometri')).map(f =>
       `<option value="${f.id}"${f.id === fonId ? ' selected' : ''}>${escHtml(f.label)} (Classe ${f.classe})</option>`
     ).join('');
 
@@ -7436,18 +8630,13 @@ const App = (() => {
       </label>`).join('');
 
     return `<div class="c10-editor" id="c10-editor-${fieldId}">
-      <div class="c10-help">
-        <div class="c10-help-title">${ic('info', 15)} Come si compila questo capitolo</div>
-        <p class="c10-help-text">I dati arrivano dalle misurazioni inserite in Presidia (sezione Rumore). Qui puoi controllarli e correggerli: i calcoli (LEX,8h, incertezza, verifica DPI, rischio) si aggiornano da soli per ogni gruppo omogeneo.</p>
-        <ol class="c10-help-steps">
+      ${_alertH('info', 'Come si compila questo capitolo.', `I dati arrivano dalle misurazioni inserite in Presidia (sezione Rumore). Qui puoi controllarli e correggerli: i calcoli (LEX,8h, incertezza, verifica DPI, rischio) si aggiornano da soli per ogni gruppo omogeneo.`, `<ol >
           <li><b>Strumento</b> — fonometro usato per le misure.</li>
           <li><b>Gruppi omogenei</b> — per ciascuno: attrezzature, tempi di esposizione e livelli misurati; sotto trovi i risultati finali.</li>
           <li><b>Prescrizioni</b> — misure di riduzione del rischio.</li>
-        </ol>
-      </div>
+        </ol>`)}
 
-      <div class="c10-section">
-        <div class="c10-section-hdr"><span class="c10-step">1</span> Strumento di misura</div>
+      ${_sec('blue', 'tool', 'Strumento di misura', 'Il fonometro usato per le misure', `
         <div class="c10-row">
           <label class="c10-lbl">Fonometro utilizzato</label>
           <select class="c10-sel" onchange="App.onC10Fonometro('${fieldId}',this.value)">
@@ -7455,20 +8644,26 @@ const App = (() => {
             ${optsFon}
           </select>
         </div>
-      </div>
+        ${_strBtns('fonometri', fieldId, fonId)}`)}
 
-      <div class="c10-section">
-        <div class="c10-section-hdr"><span class="c10-step">2</span> Gruppi omogenei esposti al rumore</div>
-        <div class="c10-section-desc">Un blocco per ogni gruppo omogeneo: apri il gruppo per vedere o modificare dati e risultati.</div>
+      ${_sec('amber', 'users', 'Gruppi omogenei esposti al rumore', 'Apri un gruppo per vedere o modificare dati e risultati', `
         ${gruppiHtml || `<div class="c10-empty-hint">Nessun gruppo con misurazioni di rumore nel JSON. Aggiungine uno per iniziare.</div>`}
-        <button class="c10-add-btn" onclick="App.onC10AddGruppo('${fieldId}')">${ic('plus', 13)} Aggiungi gruppo omogeneo</button>
-      </div>
+        ${_addBlockH(`App.onC10AddGruppo('${fieldId}')`, 'Aggiungi gruppo omogeneo')}`)}
 
-      <div class="c10-section">
-        <div class="c10-section-hdr"><span class="c10-step">3</span> Prescrizioni e misure di riduzione</div>
-        <div class="c10-prescrizioni">${prescHtml}</div>
-      </div>
+      ${_sec('green', 'shield', 'Prescrizioni e misure di riduzione', 'Spunta le misure da riportare nel documento', `
+        <div class="c10-prescrizioni">${prescHtml}</div>`)}
     </div>`;
+  }
+
+  const C10_VUOTI = [['tempo_min', 'tempo di esposizione', '0 minuti: la misura non pesa sul livello'],
+                     ['laeq', 'LAeq', '0 dBA'], ['lceq', 'LCeq', '0 dBC'], ['lpeak', 'Lpeak', '0 dBC']];
+  function _c10VuotiTxt(m) {
+    return C10_VUOTI.filter(([k]) => m[k] === '' || m[k] === undefined || m[k] === null)
+      .map(([, et, uso]) => `Il campo ${et} è stato lasciato vuoto: conteggiato come ${uso}.`).join(' ');
+  }
+  function _c10VuotiRiga(fieldId, gi, mi, m) {
+    const t = _c10VuotiTxt(m);
+    return `<tr id="c10-vn-${fieldId}-${gi}-${mi}"${t ? '' : ' hidden'}><td></td><td colspan="6"><div class="vuoto-nota">${ic('alert', 13)} <span>${escHtml(t)}</span></div></td></tr>`;
   }
 
   function _c10GruppoHtml(fieldId, gi, g) {
@@ -7484,7 +8679,7 @@ const App = (() => {
         <td>${inp('lceq', 'dBC', 0.1)}</td>
         <td>${inp('lpeak', 'dBC', 0.1)}</td>
         <td><button class="c10-rm-inline" onclick="App.onC10RemoveMisura('${fieldId}',${gi},${mi})" title="Rimuovi">✕</button></td>
-      </tr>`;
+      </tr>${_c10VuotiRiga(fieldId, gi, mi, m)}`;
     }).join('');
 
     return `<div class="c10-gruppo" id="c10-g-${fieldId}-${gi}">
@@ -7510,15 +8705,9 @@ const App = (() => {
       </div>
       <div class="c10-sn-row">
         <span class="c10-sn-lbl">Sostanze ototossiche</span>
-        <button class="c10-sn-btn${g.sostanze_ototossiche ? ' c10-sn-active' : ''}"
-          onclick="App.onC10GruppoField('${fieldId}',${gi},'sostanze_ototossiche',true)">Sì</button>
-        <button class="c10-sn-btn${!g.sostanze_ototossiche ? ' c10-sn-active' : ''}"
-          onclick="App.onC10GruppoField('${fieldId}',${gi},'sostanze_ototossiche',false)">No</button>
+        ${_segSiNo(!!g.sostanze_ototossiche, `App.onC10GruppoField('${fieldId}',${gi},'sostanze_ototossiche',true)`, `App.onC10GruppoField('${fieldId}',${gi},'sostanze_ototossiche',false)`, { sm: true, label: 'Sostanze ototossiche' })}
         <span class="c10-sn-lbl" style="margin-left:24px">Esposizione a vibrazioni</span>
-        <button class="c10-sn-btn${g.vibrazioni ? ' c10-sn-active' : ''}"
-          onclick="App.onC10GruppoField('${fieldId}',${gi},'vibrazioni',true)">Sì</button>
-        <button class="c10-sn-btn${!g.vibrazioni ? ' c10-sn-active' : ''}"
-          onclick="App.onC10GruppoField('${fieldId}',${gi},'vibrazioni',false)">No</button>
+        ${_segSiNo(!!g.vibrazioni, `App.onC10GruppoField('${fieldId}',${gi},'vibrazioni',true)`, `App.onC10GruppoField('${fieldId}',${gi},'vibrazioni',false)`, { sm: true, label: 'Esposizione a vibrazioni' })}
       </div>
       <div class="c10-field-row c10-full">
         <label class="c10-lbl">Descrizione attività</label>
@@ -7536,7 +8725,7 @@ const App = (() => {
           <tbody>${righe || `<tr><td colspan="7" class="c10-empty-hint">Nessuna misurazione.</td></tr>`}</tbody>
         </table>
         <div class="c10-tot" id="c10-tot-${fieldId}-${gi}">${_c10TotHtml(g)}</div>
-        <button class="c10-add-sm-btn" onclick="App.onC10AddMisura('${fieldId}',${gi})">${ic('plus', 12)} Aggiungi attrezzatura</button>
+        ${_addRowH(`App.onC10AddMisura('${fieldId}',${gi})`, 'Aggiungi attrezzatura')}
       </div>
 
       <div class="c10-postazioni-section">
@@ -7595,6 +8784,7 @@ const App = (() => {
   function onC10Fonometro(fieldId, val) {
     const ed = state.formValues[fieldId]; if (!ed) return;
     ed.fonometro_tipo = val;
+    ed.strumenti_custom = String(val).startsWith('CUSTOM_') ? _strCustom('fonometri').filter(x => x.id === val) : [];
     _c10Rebuild(fieldId);
   }
 
@@ -7640,6 +8830,8 @@ const App = (() => {
     if (!m) return;
     m[key] = key === 'attrezzatura' ? value : (value === '' ? '' : parseFloat(value));
     if (typeof m[key] === 'number' && isNaN(m[key])) m[key] = '';
+    const _vn = document.getElementById(`c10-vn-${fieldId}-${gi}-${mi}`);
+    if (_vn) { const t = _c10VuotiTxt(m); _vn.hidden = !t; const sp = _vn.querySelector('span'); if (sp) sp.textContent = t; }
     saveChapterDraft();
     _c10UpdTot(fieldId, gi);
     _c10Calc(fieldId, gi);
@@ -7774,22 +8966,36 @@ const App = (() => {
 
     const tot = gruppi.reduce((a, g) => a + (g.schede || []).length, 0);
     return `<div class="c6-editor" id="c7-editor-${fieldId}">${banner}
-      <div class="c6-intro">Apri ogni <b>gruppo omogeneo</b>: sotto trovi le <b>informazioni scritte dal tecnico esterno</b> per aiutarti a scegliere. Seleziona le <b>schede</b> (attività) dei movimenti ripetitivi svolti: in esportazione il foglio OCRA del modello è disegnato in modo nativo nel Word. Ogni gruppo può avere più schede.</div>
+      ${_alertH('info', '', `Apri ogni <b>gruppo omogeneo</b>: sotto trovi le <b>informazioni scritte dal tecnico esterno</b> per aiutarti a scegliere. Seleziona le <b>schede</b> (attività) dei movimenti ripetitivi svolti: in esportazione il foglio OCRA del modello è disegnato in modo nativo nel Word. Ogni gruppo può avere più schede.`)}
       ${gruppi.map((g, gi) => _buildC7Gruppo(fieldId, gi, g, cat)).join('')}
       <div class="c6-tot">Totale: <b>${tot}</b> scheda/e selezionata/e</div>
     </div>`;
   }
 
+  // Stato aperto/chiuso dei gruppi: lo decide l'utente (non si riapre da solo il primo G.O.)
+  const _grpOpen = { c7: null, c6b: null };
+  function grpOpenToggle(kind, el) {
+    const ed = el.closest('.c6-editor') || document;
+    _grpOpen[kind] = new Set([...ed.querySelectorAll('details.c6-gruppo[data-num]')]
+      .filter(d => d.open).map(d => d.dataset.num));
+  }
+  function _grpIsOpen(kind, g, nSel) {
+    return _grpOpen[kind] ? _grpOpen[kind].has(String(g.numero)) : nSel > 0;
+  }
+
   function _buildC7Gruppo(fieldId, gi, g, cat) {
     const sel = g.schede || [];
-    const open = sel.length > 0 ? ' open' : '';
-    return `<details class="c6-gruppo"${open}>
+    const open = _grpIsOpen('c7', g, sel.length) ? ' open' : '';
+    return `<details class="c6-gruppo"${open} data-num="${escAttr(String(g.numero))}" ontoggle="App.grpOpenToggle('c7', this)">
       <summary class="c6-gruppo-hdr">
         <span class="c6-gruppo-tit"><b>Gruppo ${g.numero}</b> — ${escHtml(g.nome || '')}</span>
         <span class="c6-gruppo-badge${sel.length ? ' on' : ''}">${sel.length} scheda/e</span>
       </summary>
+      <div class="c6-sec-wrap">
+      ${_secOpen('blue', 'file_text', 'Informazioni del tecnico', 'Mansione e attività indicate nel sopralluogo')}
       ${_c7InfoPanel(g)}
-      <div class="c6-mov-hdr">Seleziona le schede (attività) dei movimenti ripetitivi svolti</div>
+      ${_secClose()}
+      ${_secOpen('green', 'check', 'Schede dei movimenti ripetitivi', 'Includi le attività svolte dal gruppo')}
       <div class="c6-mov-list">
         ${cat.map(s => {
           const on = sel.includes(s.key);
@@ -7801,6 +9007,8 @@ const App = (() => {
             </div>
           </div>`;
         }).join('')}
+      </div>
+      ${_secClose()}
       </div>
     </details>`;
   }
@@ -7937,7 +9145,7 @@ const App = (() => {
     }
     const tot = gruppi.reduce((a, g) => a + (g.modelli || []).length, 0);
     return `<div class="c6-editor" id="c6b-editor-${fieldId}">${banner}
-      <div class="c6-intro">Apri ogni <b>gruppo omogeneo</b> e includi i <b>modelli</b> di traino/spinta svolti. Senza nessun modello selezionato il capitolo mantiene la scheda d'esempio del template, da completare a mano.</div>
+      ${_alertH('info', '', `Apri ogni <b>gruppo omogeneo</b> e includi i <b>modelli</b> di traino/spinta svolti. Senza nessun modello selezionato il capitolo mantiene la scheda d'esempio del template, da completare a mano.`)}
       ${gruppi.map((g, gi) => _buildC6bGruppo(fieldId, gi, g, cat)).join('')}
       <div class="c6-tot">Totale: <b>${tot}</b> modello/i selezionato/i</div>
     </div>`;
@@ -7945,8 +9153,8 @@ const App = (() => {
 
   function _buildC6bGruppo(fieldId, gi, g, cat) {
     const sel = g.modelli || [];
-    const open = sel.length > 0 ? ' open' : '';
-    return `<details class="c6-gruppo"${open}>
+    const open = _grpIsOpen('c6b', g, sel.length) ? ' open' : '';
+    return `<details class="c6-gruppo"${open} data-num="${escAttr(String(g.numero))}" ontoggle="App.grpOpenToggle('c6b', this)">
       <summary class="c6-gruppo-hdr">
         <span class="c6-gruppo-tit"><b>Gruppo ${g.numero}</b> — ${escHtml(g.nome || '')}</span>
         <span class="c6-gruppo-badge${sel.length ? ' on' : ''}">${sel.length} modello/i</span>
@@ -8081,7 +9289,7 @@ const App = (() => {
   function _cap6bAddHtml(fieldId) {
     const opts = _availableGroupNames().map(n => `<option value="${escAttr(n)}">${escHtml(n)}</option>`).join('');
     return `<div class="c7n-add">
-      <button type="button" class="btn btn-outline" onclick="App.cap6bToggleAdd('${fieldId}')">+ Aggiungi valutazione specifica</button>
+      ${_addBlockH(`App.cap6bToggleAdd('${fieldId}')`, 'Aggiungi valutazione specifica')}
       <div class="c7n-add-form" id="c6bn-add-${fieldId}" hidden>
         <div class="c6n-row2">
           <label class="c6n-f"><span>Gruppo omogeneo</span>
@@ -8146,6 +9354,7 @@ const App = (() => {
         ${s.manuale ? `<span class="c6n-man-badge">Aggiunta dal back office</span>` : ''}
         <button type="button" class="c6n-group-tpl" onclick="App.cap6bRimuovi('${escAttr(_cap6bFieldId())}','${escAttr(s.id)}')">Elimina scheda</button>
       </header>
+      ${_cap6VuotiHtml(s)}
       <div class="c6n-group-body">
         <div class="c6n-grid">
           <label class="c6n-f c6n-wide"><span>Attività / descrizione</span>
@@ -8308,7 +9517,7 @@ const App = (() => {
     const nomi = _availableGroupNames();
     const opts = nomi.map(n => `<option value="${escAttr(n)}">${escHtml(n)}</option>`).join('');
     return `<div class="c7n-add">
-      <button type="button" class="btn btn-outline" onclick="App.cap7ToggleAdd('${fieldId}')">+ Aggiungi valutazione specifica</button>
+      ${_addBlockH(`App.cap7ToggleAdd('${fieldId}')`, 'Aggiungi valutazione specifica')}
       <div class="c7n-add-form" id="c7n-add-${fieldId}" hidden>
         <div class="c6n-row2">
           <label class="c6n-f"><span>Gruppo omogeneo</span>
@@ -8374,6 +9583,7 @@ const App = (() => {
         <button type="button" class="c6n-group-tpl" onclick="App.cap7Rimuovi('${escAttr(_cap7FieldId())}','${escAttr(s.id)}')">Elimina scheda</button>
       </header>
       <div class="c6n-group-body">
+        ${_cap6VuotiHtml(s)}
         ${q ? `<div class="c6n-m"><b>Valutazione tecnico:</b> ${escHtml(q)}</div>` : ''}
         ${_c7TempiHtml(s, i)}
         <div class="c6n-grid">
@@ -8606,21 +9816,21 @@ const App = (() => {
     const settoreOpts = C17_SETTORI.map(([k, label]) =>
       `<option value="${escHtml(k)}"${tipo === k ? ' selected' : ''}>${escHtml(label)}</option>`
     ).join('');
-    const badge = tipo
-      ? `<span class="c17-tpl-badge">📄 17_Agenti biologici_${escHtml(tipo)}.doc</span>`
-      : '';
+    const nomeSett = (C17_SETTORI.find(([k]) => k === tipo) || [])[1] || '';
+    const stato = tipo
+      ? `<div class="p-row" style="margin-top:12px"><div class="p-row__text">Settore scelto<span class="p-row__note">Il capitolo usa il modello dedicato a questo settore</span></div>
+          <div class="p-row__control"><span class="c17-tpl-badge">${ic('check', 13)} ${escHtml(nomeSett)}</span></div></div>`
+      : `<div class="vuoto-nota" style="margin-top:12px">${ic('alert', 13)} <span>Scegli il settore: senza, il capitolo non ha il modello su cui lavorare.</span></div>`;
     return `
     <div class="c17-editor">
-      <div class="c17-section">
-        <div class="c17-section-hdr">Tipo di attività aziendale</div>
-        <div class="c17-section-body">
-          <select class="c17-settore-sel" data-searchable="1" onchange="App.onC17Settore('${fieldId}',this.value)">
-            <option value="">— Seleziona il settore di attività —</option>
-            ${settoreOpts}
-          </select>
-          ${badge}
-        </div>
-      </div>
+      ${_alertH('info', '', 'I rischi da agenti biologici dipendono dall’attività svolta. Scegli il settore dell’azienda: il capitolo viene compilato con il modello corrispondente.')}
+      ${_secOpen('green', 'flask', 'Tipo di attività aziendale', 'Il settore decide il testo del capitolo')}
+        <select class="c17-settore-sel" data-searchable="1" onchange="App.onC17Settore('${fieldId}',this.value)">
+          <option value="">— Seleziona il settore di attività —</option>
+          ${settoreOpts}
+        </select>
+        ${stato}
+      ${_secClose()}
     </div>`;
   }
 
@@ -8690,27 +9900,17 @@ const App = (() => {
     }).join('');
 
     return `<div class="c21-editor" id="c21-editor-${fieldId}">
-      <div class="c21-section">
-        <div class="c21-section-hdr">Tipo di attività aziendale</div>
-        <div class="c21-section-body">
+      ${_sec('blue', 'building', 'Tipo di attività', 'Il settore decide il modello del capitolo', `
           <select class="c21-settore-sel" onchange="App.onC21Settore('${fieldId}',this.value)">
             <option value="">— Seleziona il settore di attività —</option>
             ${settoreOpts}
           </select>
-          ${tipo ? `<span class="c21-tpl-badge">Template: ${escHtml(tipo)}</span>` : ''}
-        </div>
-      </div>
+          ${tipo ? `<span class="c21-tpl-badge">Modello: ${escHtml(tipo)}</span>` : ''}`)}
 
-      <div class="c21-section">
-        <div class="c21-section-hdr">Gruppi omogenei esposti</div>
-        <div class="c21-section-body">
-          <div class="c21-gruppi-list">${gruppiHtml}</div>
-        </div>
-      </div>
+      ${_sec('green', 'users', 'Gruppi omogenei esposti', 'Puoi correggere il nome di ciascun gruppo', `
+          <div class="c21-gruppi-list">${gruppiHtml}</div>`)}
 
-      <div class="c21-section">
-        <div class="c21-section-hdr">Date verbali</div>
-        <div class="c21-section-body">
+      ${_sec('amber', 'file_text', 'Date dei verbali', 'Audit e verbale di informazione', `
           <div class="c21-date-row">
             <label class="c21-lbl">Data audit (fase propedeutica)</label>
             <input class="c21-date-inp" type="date" value="${escHtml(ed.data_audit || '')}"
@@ -8720,9 +9920,7 @@ const App = (() => {
             <label class="c21-lbl">Data DVR (verbale informazione)</label>
             <input class="c21-date-inp" type="date" value="${escHtml(ed.data_dvr || '')}"
               onchange="App.onC21DataField('${fieldId}','data_dvr',this.value)">
-          </div>
-        </div>
-      </div>
+          </div>`)}
     </div>`;
   }
 
@@ -8803,39 +10001,38 @@ const App = (() => {
 
   /* ── Cap11 — Vibrazioni (v2 2026-11-23: calcoli dei fogli Excel replicati, Excel non si apre) ── */
   const C11_PRESC_HAV = [
-    ['scelta_attrezzature',    'Scelta di attrezzature concepite nel rispetto dei principi ergonomici (minor livello di vibrazioni)'],
-    ['manutenzione',           'Programmi di manutenzione delle attrezzature di lavoro'],
-    ['informazione_formazione','Adeguata informazione e formazione dei lavoratori'],
-    ['guanti_antivibrazione',  'Fornitura di guanti anti-vibrazione (EN ISO 10819)'],
+    ['scelta_attrezzature',    'Scelta di attrezzature adeguate tenendo conto dell\'emissione di vibrazioni'],
+    ['manutenzione',           'Manutenzione regolare delle attrezzature di lavoro'],
+    ['informazione_formazione','Informazione e formazione dei lavoratori sull\'uso corretto delle attrezzature'],
+    ['guanti_antivibrazione',  'Utilizzo di guanti antivibrazioni (DPI)'],
   ];
   const C11_PRESC_WBV = [
-    ['scelta_attrezzature',    'Scelta di attrezzature concepite nel rispetto dei principi ergonomici (minor livello di vibrazioni)'],
-    ['supporti_elastici',      'Installazione di idonei supporti elastici sui sedili (indicare le attrezzature)'],
-    ['manutenzione',           'Programmi di manutenzione delle attrezzature di lavoro'],
-    ['informazione_formazione','Adeguata informazione e formazione dei lavoratori'],
+    ['scelta_attrezzature',    'Scelta di attrezzature adeguate tenendo conto dell\'emissione di vibrazioni'],
+    ['supporti_elastici',      'Utilizzo di sedili ammortizzati o supporti elastici che attenuino le vibrazioni'],
+    ['manutenzione',           'Manutenzione regolare delle attrezzature di lavoro'],
+    ['informazione_formazione','Informazione e formazione dei lavoratori sull\'uso corretto delle attrezzature'],
   ];
   const C11_PRESCRIZIONI_GEN = [
-    ['altri_metodi_lavoro',          'Altri metodi di lavoro che richiedano una minore esposizione a vibrazioni meccaniche'],
-    ['scelta_attrezzature_adeguate', 'Scelta di attrezzature adeguate concepite nel rispetto dei principi ergonomici'],
-    ['fornitura_accessori',          'Fornitura di attrezzature accessorie per ridurre i rischi di lesioni provocate da vibrazioni'],
-    ['manutenzione_adeguata',        'Adeguati programmi di manutenzione delle attrezzature, del luogo di lavoro e dei sistemi'],
-    ['progettazione_luoghi',         'Progettazione e assetto dei luoghi e dei posti di lavoro'],
-    ['informazione_formazione',      'Adeguata informazione e formazione dei lavoratori'],
-    ['limitazione_durata',           'Limitazione della durata e dell\'intensità dell\'esposizione'],
-    ['orari_adeguati',               'Orari di lavoro adeguati con appropriati periodi di riposo'],
-    ['indumenti_protezione',         'Fornitura di indumenti di protezione dal freddo e dall\'umidità'],
+    ['altri_metodi_lavoro',          'Adottare altri metodi di lavoro che comportino una minore esposizione alle vibrazioni meccaniche'],
+    ['scelta_attrezzature_adeguate', 'Scegliere attrezzature adeguate, ergonomicamente concepite, che producano il minore livello di vibrazioni possibile'],
+    ['fornitura_accessori',          'Fornitura di accessori che riducano il rischio di lesioni provocate dalle vibrazioni (es. sedili, maniglie)'],
+    ['manutenzione_adeguata',        'Adeguata manutenzione delle attrezzature di lavoro, del posto di lavoro e dei sistemi sul posto di lavoro'],
+    ['progettazione_luoghi',         'Progettazione e layout dei luoghi e dei posti di lavoro al fine di ridurre l\'esposizione'],
+    ['informazione_formazione',      'Adeguata informazione e formazione dei lavoratori sull\'uso corretto e sicuro delle attrezzature'],
+    ['limitazione_durata',           'Limitazione della durata e dell\'intensità dell\'esposizione alle vibrazioni'],
+    ['orari_adeguati',               'Orari di lavoro adeguati, con adeguati periodi di riposo'],
+    ['indumenti_protezione',         'Fornitura ai lavoratori di indumenti per la protezione dal freddo e dall\'umidità'],
   ];
 
   function _c11DefaultGruppo(id, nome) {
     return {
-      id, nome: nome || `Gruppo ${id}`, descrizione_attivita: '', ore_lavoro_gg: 8, rif_fase: '',
+      id, nome: nome || `Gruppo ${id}`, descrizione_attivita: '',
       hav: false, wbv: false, hav_att: [], wbv_att: [],
       presc_hav: { scelta_attrezzature: false, manutenzione: false, informazione_formazione: false, guanti_antivibrazione: false, altri_dpi: '' },
-      presc_wbv: { scelta_attrezzature: false, supporti_elastici: false, supporti_attrezzature: '', manutenzione: false, informazione_formazione: false },
-      rischio_hav: '', rischio_wbv: '',
+      presc_wbv: { scelta_attrezzature: false, supporti_elastici: false, manutenzione: false, informazione_formazione: false },
     };
   }
-  const _c11AttVuota = () => ({ tipo: '', marca_modello: '', modalita: '', awx: '', awy: '', awz: '', tempo_min: '', arto_dx: 1, arto_sx: 1, fattore: 1 });
+  const _c11AttVuota = () => ({ tipo: '', marca_modello: '', modalita: '', awx: '', awy: '', awz: '', tempo_min: '' });
 
   function initCap11Editor(fieldId, data) {
     const d = data || {};
@@ -8844,7 +10041,8 @@ const App = (() => {
     const gr = (d.versione === 2 && Array.isArray(d.gruppi)) ? d.gruppi : [];
     state.formValues[fieldId] = {
       versione: 2,
-      accelerometro: String(d.accelerometro || '9') === '11' ? '11' : '9',
+      accelerometro: String(d.accelerometro || '9').startsWith('CUSTOM_') ? String(d.accelerometro) : (String(d.accelerometro || '9') === '11' ? '11' : '9'),
+      strumenti_custom: Array.isArray(d.strumenti_custom) ? d.strumenti_custom : [],
       gruppi: gr.length ? gr : [_c11DefaultGruppo(1)],
       prescrizioni_generali: Object.assign({}, genDefaults, d.prescrizioni_generali || {}),
     };
@@ -8865,9 +10063,8 @@ const App = (() => {
     const righe = (atts || []).map(a => {
       const avi = Math.sqrt(_n(a.awx) ** 2 + _n(a.awy) ** 2 + _n(a.awz) ** 2);
       const te = _n(a.tempo_min) / 60;
-      const g = (a.fattore === '' || a.fattore == null) ? 1 : _n(a.fattore);
       somma += avi * avi * te;
-      return { avi, te, a8i: Math.sqrt(te / 8) * avi * g };
+      return { avi, te, a8i: Math.sqrt(te / 8) * avi };
     });
     const a8 = Math.sqrt(somma / 8);
     return { righe, a8, fascia: a8 > 5 ? 'alto' : (a8 >= 2.5 ? 'medio' : 'basso') };
@@ -8885,7 +10082,7 @@ const App = (() => {
   }
   const _C11_LBL = { basso: 'BASSO', medio: 'MEDIO', alto: 'ALTO (inaccettabile)' };
   function _c11Badge(r, ov, kind) {
-    const f = ['basso', 'medio', 'alto'].includes(ov) ? ov : r.fascia;
+    const f = r.fascia;
     const col = f === 'alto' ? '#b91c1c' : (f === 'medio' ? '#b45309' : '#15803d');
     const sorv = kind === 'hav' ? r.a8 >= 2.5 : r.a8 >= 0.5;
     return `<span style="font-weight:800;color:${col}">Rischio ${_C11_LBL[f]}</span>
@@ -8902,26 +10099,20 @@ const App = (() => {
         <span>${escHtml(label)}</span>
       </label>`).join('');
     return `<div class="c11-editor" id="c11-editor-${fieldId}">
-      <div class="c11-section">
-        <div class="c11-section-hdr">Strumentazione — accelerometro usato in sede di sopralluogo</div>
-        <div style="padding:14px 18px;display:flex;gap:18px;flex-wrap:wrap">
-          <label class="c11-presc-row"><input type="radio" name="c11-acc-${fieldId}" ${ed.accelerometro !== '11' ? 'checked' : ''}
-            onchange="App.onC11Acc('${fieldId}','9')"><span>Accelerometro n. 9 (MARCHE)</span></label>
-          <label class="c11-presc-row"><input type="radio" name="c11-acc-${fieldId}" ${ed.accelerometro === '11' ? 'checked' : ''}
-            onchange="App.onC11Acc('${fieldId}','11')"><span>Accelerometro n. 11 (LIGURIA)</span></label>
+      ${_sec('blue', 'tool', 'Strumentazione', 'Accelerometro usato in sede di sopralluogo', `
+        <div style="display:flex;gap:18px;flex-wrap:wrap">
+          ${_segHtml([
+            { label: 'Accelerometro n. 9 (Marche)', pressed: ed.accelerometro === '9' || !ed.accelerometro, onclick: `App.onC11Acc('${fieldId}','9')` },
+            { label: 'Accelerometro n. 11 (Liguria)', pressed: ed.accelerometro === '11', onclick: `App.onC11Acc('${fieldId}','11')` }]
+            .concat(_strCustom('vibrometri').map(v => ({ label: escHtml(v.label), pressed: ed.accelerometro === v.id, onclick: `App.onC11Acc('${fieldId}','${v.id}')` })))
+            , { id: `c11-acc-${fieldId}`, label: 'Accelerometro usato al sopralluogo' })}
         </div>
-      </div>
-      <div class="c11-section">
-        <div class="c11-section-hdr">Gruppi omogenei esposti a vibrazioni</div>
-        <div style="padding:14px 18px">
-          ${(ed.gruppi || []).map((g, gi) => _c11GruppoHtml(fieldId, gi, g)).join('')}
-          <button class="c11-add-btn" onclick="App.onC11AddGruppo('${fieldId}')">+ Aggiungi gruppo omogeneo</button>
-        </div>
-      </div>
-      <div class="c11-section">
-        <div class="c11-section-hdr">Misure di prevenzione e protezione generali</div>
-        <div style="padding:14px 18px"><div class="c11-prescrizioni">${presGenHtml}</div></div>
-      </div>
+        ${_strBtns('vibrometri', fieldId, ed.accelerometro)}`)}
+      ${_sec('amber', 'users', 'Gruppi omogenei esposti a vibrazioni', 'Mano-braccio (HAV) e corpo intero (WBV) per ciascun gruppo', `
+        ${(ed.gruppi || []).map((g, gi) => _c11GruppoHtml(fieldId, gi, g)).join('')}
+        ${_addBlockH(`App.onC11AddGruppo('${fieldId}')`, 'Aggiungi gruppo omogeneo')}`)}
+      ${_sec('green', 'shield', 'Misure di prevenzione e protezione generali', 'Spunta quelle da riportare nel documento', `
+        <div class="c11-prescrizioni">${presGenHtml}</div>`)}
     </div>`;
   }
 
@@ -8937,20 +10128,26 @@ const App = (() => {
           <input class="c11-inp" type="text" value="${escHtml(g.nome || '')}" onchange="App.onC11GruppoField('${fieldId}',${gi},'nome',this.value)"></div>
         <div class="c11-field-row" style="align-items:flex-start"><label class="c11-lbl">Descrizione delle attività che comportano l'esposizione a vibrazioni</label>
           <textarea class="c11-inp" rows="3" onchange="App.onC11GruppoField('${fieldId}',${gi},'descrizione_attivita',this.value)">${escHtml(g.descrizione_attivita || '')}</textarea></div>
-        <div class="c11-field-row"><label class="c11-lbl">Ore lavoro/gg</label>
-          <input class="c11-inp" style="max-width:90px" type="number" min="0" step="0.5" value="${escHtml(String(g.ore_lavoro_gg ?? 8))}" onchange="App.onC11GruppoField('${fieldId}',${gi},'ore_lavoro_gg',this.value)">
-          <label class="c11-lbl" style="min-width:auto;margin-left:16px">Rif. fase (cap. 2)</label>
-          <input class="c11-inp" style="max-width:140px" type="text" value="${escHtml(g.rif_fase || '')}" onchange="App.onC11GruppoField('${fieldId}',${gi},'rif_fase',this.value)"></div>
         <div class="c11-toggle-row">
           <span class="c11-toggle-lbl">Vibrazioni mano-braccio (HAV)</span>
-          <label class="c11-toggle"><input type="checkbox" ${g.hav ? 'checked' : ''} onchange="App.onC11Toggle('${fieldId}',${gi},'hav',this.checked)"><span class="c11-toggle-slider"></span></label>
+          ${_segSiNo(!!g.hav, `App.onC11Toggle('${fieldId}',${gi},'hav',true)`, `App.onC11Toggle('${fieldId}',${gi},'hav',false)`, { sm: true, label: 'Vibrazioni mano-braccio (HAV)' })}
           <span class="c11-toggle-lbl" style="margin-left:12px">Vibrazioni al corpo intero (WBV)</span>
-          <label class="c11-toggle"><input type="checkbox" ${g.wbv ? 'checked' : ''} onchange="App.onC11Toggle('${fieldId}',${gi},'wbv',this.checked)"><span class="c11-toggle-slider"></span></label>
+          ${_segSiNo(!!g.wbv, `App.onC11Toggle('${fieldId}',${gi},'wbv',true)`, `App.onC11Toggle('${fieldId}',${gi},'wbv',false)`, { sm: true, label: 'Vibrazioni al corpo intero (WBV)' })}
         </div>
         ${g.hav ? _c11BloccoHtml(fieldId, gi, g, 'hav') : ''}
         ${g.wbv ? _c11BloccoHtml(fieldId, gi, g, 'wbv') : ''}
       </div>
     </div>`;
+  }
+
+  const C11_VUOTI = [['awx', 'accelerazione X'], ['awy', 'accelerazione Y'], ['awz', 'accelerazione Z'], ['tempo_min', 'tempo di esposizione']];
+  function _c11VuotiTxt(a) {
+    return C11_VUOTI.filter(([k]) => a[k] === '' || a[k] === undefined || a[k] === null)
+      .map(([, et]) => `Il campo ${et} è stato lasciato vuoto: conteggiato come 0.`).join(' ');
+  }
+  function _c11VuotiRiga(idp, ai, a) {
+    const t = _c11VuotiTxt(a);
+    return `<tr id="${idp}-${ai}-vn"${t ? '' : ' hidden'} data-vn="1"><td colspan="9"><div class="vuoto-nota">${ic('alert', 13)} <span>${escHtml(t)}</span></div></td></tr>`;
   }
 
   function _c11BloccoHtml(fieldId, gi, g, kind) {
@@ -8968,27 +10165,17 @@ const App = (() => {
         <td>${inp(ai, 'awy', 'c11-meas-n', 'type="number" step="0.01"')}</td>
         <td>${inp(ai, 'awz', 'c11-meas-n', 'type="number" step="0.01"')}</td>
         <td class="c11-calc" id="${idp}-${ai}-v"></td>
-        ${hav ? `<td style="text-align:center"><input type="checkbox" ${a.arto_dx === 0 || a.arto_dx === false ? '' : 'checked'}
-            onchange="App.onC11Att('${fieldId}',${gi},'hav',${ai},'arto_dx',this.checked?1:0)"></td>
-          <td style="text-align:center"><input type="checkbox" ${a.arto_sx === 0 || a.arto_sx === false ? '' : 'checked'}
-            onchange="App.onC11Att('${fieldId}',${gi},'hav',${ai},'arto_sx',this.checked?1:0)"></td>
-          <td>${inp(ai, 'fattore', 'c11-meas-n', 'type="number" step="0.1" min="0"')}</td>` : ''}
         <td>${inp(ai, 'tempo_min', 'c11-meas-n', 'type="number" step="1" min="0"')}</td>
-        <td class="c11-calc" id="${idp}-${ai}-o"></td>
-        <td class="c11-calc" id="${idp}-${ai}-a"></td>
         <td><button class="c11-rm-inline" onclick="App.onC11RemoveAtt('${fieldId}',${gi},'${kind}',${ai})">✕</button></td>
-      </tr>`).join('');
+      </tr>${_c11VuotiRiga(idp, ai, atts[ai])}`).join('');
     const presRows = (hav ? C11_PRESC_HAV : C11_PRESC_WBV).map(([key, label]) => `
       <label class="c11-presc-row"><input type="checkbox" class="c11-presc-cb" ${pre[key] ? 'checked' : ''}
         onchange="App.onC11Presc('${fieldId}',${gi},'${kind}','${key}',this.checked)"><span>${escHtml(label)}</span></label>`).join('');
     const extra = hav
       ? `<div class="c11-field-row c11-mt8"><label class="c11-lbl">Altri DPI</label>
-          <input class="c11-inp" type="text" value="${escHtml(pre.altri_dpi || '')}" placeholder="Facoltativo: se compilato viene spuntato e riportato nel Word"
+          <input class="c11-inp" type="text" value="${escHtml(pre.altri_dpi || '')}" placeholder="Specificare altri dispositivi di protezione individuale"
             onchange="App.onC11Presc('${fieldId}',${gi},'hav','altri_dpi',this.value)"></div>`
-      : `<div class="c11-field-row c11-mt8"><label class="c11-lbl">Supporti elastici su</label>
-          <input class="c11-inp" type="text" value="${escHtml(pre.supporti_attrezzature || '')}" placeholder="Attrezzature con sedile ammortizzato (riportato nel Word)"
-            onchange="App.onC11Presc('${fieldId}',${gi},'wbv','supporti_attrezzature',this.value)"></div>`;
-    const ov = (hav ? g.rischio_hav : g.rischio_wbv) || '';
+      : '';
     return `<div class="c11-vib-block c11-${kind}-block">
       <div class="c11-vib-hdr">${hav ? 'Vibrazioni mano-braccio (HAV) — UNI EN ISO 5349-1' : 'Vibrazioni al corpo intero (WBV) — ISO 2631-1'}</div>
       <div class="c11-vib-body">
@@ -8996,19 +10183,13 @@ const App = (() => {
           <thead><tr><th>Attrezzatura</th><th>Marca / modello</th><th>Modalità di utilizzo</th>
             <th>aw<sub>x</sub> [m/s²]</th><th>aw<sub>y</sub> [m/s²]</th><th>aw<sub>z</sub> [m/s²]</th>
             <th>${hav ? 'a<sub>vi</sub>' : 'aw<sub>maxi</sub>'} [m/s²]</th>
-            ${hav ? '<th>Arto dx</th><th>Arto sx</th><th>Fatt. corr.</th>' : ''}
-            <th>Tempo [min]</th><th>Tempo [ore]</th><th>A(8)<sub>i</sub> [m/s²]</th><th></th></tr></thead>
+            <th>Tempo di esposizione [min]</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
-          <tfoot><tr class="c11-total-row"><td colspan="${hav ? 11 : 8}" class="c11-total-lbl">A(8) [m/s²]</td>
+          <tfoot><tr class="c11-total-row"><td colspan="7" class="c11-total-lbl">A(8) [m/s²]</td>
             <td class="c11-total-val" id="${idp}-tot"></td><td></td></tr></tfoot>
         </table></div>
-        <button class="c11-add-sm-btn" onclick="App.onC11AddAtt('${fieldId}',${gi},'${kind}')">+ Aggiungi attrezzatura ${hav ? 'HAV' : 'WBV'}</button>
+        ${_addRowH(`App.onC11AddAtt('${fieldId}',${gi},'${kind}')`, 'Aggiungi attrezzatura ' + (hav ? 'HAV' : 'WBV'))}
         <div class="c11-result-row" id="${idp}-esito"></div>
-        <div class="c11-field-row c11-mt8"><label class="c11-lbl">Livello di rischio</label>
-          <select class="c11-inp" style="max-width:260px" onchange="App.onC11GruppoField('${fieldId}',${gi},'rischio_${kind}',this.value)">
-            <option value="" ${!ov ? 'selected' : ''}>Automatico (dal calcolo)</option>
-            ${['basso', 'medio', 'alto'].map(x => `<option value="${x}" ${ov === x ? 'selected' : ''}>Forza: ${_C11_LBL[x]}</option>`).join('')}
-          </select></div>
         <div class="c11-presc-section">
           <div class="c11-subsec-hdr">Misure di prevenzione e protezione — ${hav ? 'mano-braccio' : 'corpo intero'}</div>
           <div class="c11-prescrizioni">${presRows}</div>${extra}
@@ -9028,18 +10209,18 @@ const App = (() => {
       const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
       r.righe.forEach((x, ai) => {
         set(`${idp}-${ai}-v`, _fm(kind === 'hav' ? x.avi : x.aw));
-        set(`${idp}-${ai}-o`, _fm(x.te));
-        set(`${idp}-${ai}-a`, _fm(x.a8i));
       });
       set(`${idp}-tot`, _fm(r.a8));
       const es = document.getElementById(`${idp}-esito`);
-      if (es) es.innerHTML = atts.length ? _c11Badge(r, kind === 'hav' ? g.rischio_hav : g.rischio_wbv, kind) : '';
+      if (es) es.innerHTML = atts.length ? _c11Badge(r, '', kind) : '';
     });
   }
 
   function _c11Post(fieldId, gi) { _c11Risultati(fieldId, gi); saveChapterDraft(); }
 
-  function onC11Acc(fieldId, v) { const ed = state.formValues[fieldId]; if (!ed) return; ed.accelerometro = v; saveChapterDraft(); }
+  function onC11Acc(fieldId, v) { const ed = state.formValues[fieldId]; if (!ed) return; ed.accelerometro = v;
+    ed.strumenti_custom = String(v).startsWith('CUSTOM_') ? _strCustom('vibrometri').filter(x => x.id === v) : [];
+    _c11Rebuild(fieldId); }
   function onC11GruppoField(fieldId, gi, key, value) {
     const ed = state.formValues[fieldId]; if (!ed || !ed.gruppi[gi]) return;
     ed.gruppi[gi][key] = value;
@@ -9057,6 +10238,8 @@ const App = (() => {
     const lst = (kind === 'hav' ? ed.gruppi[gi].hav_att : ed.gruppi[gi].wbv_att);
     if (!lst[ai]) return;
     lst[ai][key] = value;
+    const _vn = document.getElementById(`c11r-${fieldId}-${gi}-${kind}-${ai}-vn`);
+    if (_vn) { const t = _c11VuotiTxt(lst[ai]); _vn.hidden = !t; const sp = _vn.querySelector('span'); if (sp) sp.textContent = t; }
     _c11Post(fieldId, gi);
   }
   function onC11AddAtt(fieldId, gi, kind) {
@@ -9100,63 +10283,6 @@ const App = (() => {
   }
 
   /* ── Validate & Save ────────────────────────────────────────────────── */
-  async function validateAndSave() {
-    // Verifica template prima di tutto
-    const tmplCheck = await call('check_template_configured');
-    if (!tmplCheck?.ok) {
-      toast((tmplCheck?.msg || 'Template non configurato') + ' — Vai in Configurazione', 'error', 5000);
-      setTimeout(() => showConfig(), 700);
-      return;
-    }
-
-    // Raccogli valori per select (primo valore default)
-    document.querySelectorAll('.field-select').forEach(sel => {
-      const id = sel.id.replace('field-', '');
-      if (!state.formValues[id]) state.formValues[id] = sel.value;
-    });
-
-    const required = state.manualFields.filter(f => f.required &&
-      f.type !== 'table' && f.type !== 'checkbox_group' && f.type !== 'checkbox' &&
-      f.type !== 'cap2_editor' && f.type !== 'cap4_editor' && f.type !== 'procedure_picker' &&
-      f.type !== 'cap6_editor' && f.type !== 'cap20_editor' && f.type !== 'cap10_editor' &&
-      f.type !== 'cap7_editor' && f.type !== 'cap6b_editor' && f.type !== 'cap11_editor' &&
-      f.type !== 'cap17_editor' && f.type !== 'cap21_editor');
-
-    let hasError = false;
-    required.forEach(fd => {
-      // inail_picker: controlla che ci sia una selezione attiva
-      if (fd.type === 'inail_picker') {
-        if (!state.inailSelected) {
-          const wrap = document.querySelector(`[data-field-id="${fd.id}"]`);
-          if (wrap) {
-            wrap.classList.add('has-error');
-            document.getElementById('inail-search-input')?.focus();
-          }
-          hasError = true;
-        }
-        return;
-      }
-      const val = state.formValues[fd.id];
-      const empty = val === undefined || val === null || String(val).trim() === '';
-      const wrap = document.querySelector(`[data-field-id="${fd.id}"]`);
-      if (empty && wrap) {
-        wrap.classList.add('has-error');
-        const inp = wrap.querySelector('input, select');
-        if (inp) inp.focus();
-        hasError = true;
-      }
-    });
-
-    if (hasError) {
-      toast('Compila tutti i campi obbligatori (evidenziati in rosso)', 'error');
-      // Scroll al primo errore
-      const firstErr = document.querySelector('.has-error');
-      firstErr?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-
-    doSave();
-  }
 
   async function doSave() {
     const allData = buildFullData();
@@ -9345,6 +10471,7 @@ const App = (() => {
             <button class="btn btn-primary" data-cl-action="save">Salva e sovrascrivi JSON</button>
           </div>
         </div>
+        ${_nCapModificati() > 0 ? `<div class="cl-red-warn">${_WARN_TRI} Hai già modificato ${_nCapModificati()} capitolo/i: salvando e sovrascrivendo il JSON <b>tutte le modifiche fatte andranno perse</b>.</div>` : ''}
         <div class="cl-intro">Controlla e correggi i dati inseriti dal tecnico. Al salvataggio il JSON viene
           sovrascritto e diventa la base <b>definitiva</b> per la generazione del DVR (viene comunque conservato un backup).</div>
         <div id="cl-warnings"></div>
@@ -9357,35 +10484,135 @@ const App = (() => {
     ov.addEventListener('change', _onChecklistInput);
     ov.addEventListener('click', _onChecklistClick);
     ov.addEventListener('keyup', _onChecklistSearch);
-    _loadChecklistWarnings(path);
+    await _loadChecklistWarnings(path);
   }
 
   async function _loadChecklistWarnings(path) {
     let avvisi = [];
     try { avvisi = await call('controlla_dati', path) || []; } catch (e) { avvisi = []; }
     const box = document.getElementById('cl-warnings');
-    if (!box || !avvisi.length) return;
-    const ic = (lv) => lv === 'errore' ? '⛔' : lv === 'attenzione' ? '⚠️' : 'ℹ️';
-    // Box COLLASSABILE + altezza massima con scroll: da chiuso mostra solo
-    // titolo+conteggio, così non occupa mezza schermata e si lavora sui campi
-    // sotto (feedback 2026-10-15). Click sul titolo = apri/chiudi.
-    box.innerHTML = `<div class="cl-warn-box">
-      <div class="cl-warn-title" onclick="App.toggleChecklistWarn()">
-        <span class="cl-warn-chev" id="cl-warn-chev">▸</span>
-        Controllo dati — ${avvisi.length} segnalazion${avvisi.length === 1 ? 'e' : 'i'} (clicca per aprire)
-      </div>
-      <div class="cl-warn-list" id="cl-warn-list" style="display:none">
-      ${avvisi.map(a => {
-        const t = a.target ? ` data-cl-goto="${escAttr(JSON.stringify(a.target))}"` : '';
-        return `<div class="cl-warn-row cl-warn-${escAttr(a.livello)}${a.target ? ' cl-warn-clickable' : ''}"${t}>
-        <div class="cl-warn-msg">${ic(a.livello)} ${escHtml(a.messaggio)}${a.target ? ' <span class="cl-warn-go">→ vai</span>' : ''}</div>
-        ${a.soluzione ? `<div class="cl-warn-fix"><b>Come risolvere:</b> ${escHtml(a.soluzione)}</div>` : ''}
-      </div>`;
-      }).join('')}
-      </div>
-    </div>`;
-    box.querySelectorAll('[data-cl-goto]').forEach(el =>
-      el.addEventListener('click', () => gotoChecklistField(el.getAttribute('data-cl-goto'))));
+    if (!box) return;
+    const aperto = document.getElementById('cl-warn-list')?.style.display === 'block';
+    box.innerHTML = _wxBox(avvisi, 'cl-warn-list', 'cl-warn-chev', 'toggleChecklistWarn', '');
+    if (aperto && avvisi.length) { const l = document.getElementById('cl-warn-list'); if (l) { l.style.display = 'block'; l.closest('.wx')?.classList.add('open'); } }
+    _wxBind(box, true);
+  }
+
+  // Controllo dati in TEMPO REALE mentre si compila la checklist: si ricontrolla la bozza (senza salvare)
+  let _clWarnT = null;
+  function _clWarnLive() {
+    clearTimeout(_clWarnT);
+    _clWarnT = setTimeout(async () => {
+      if (!document.getElementById('checklist-overlay') || !state.checklistDraft) return;
+      let avvisi = [];
+      try { avvisi = await call('controlla_dati', '', state.checklistDraft) || []; } catch (e) { avvisi = []; }
+      if (!Array.isArray(avvisi)) avvisi = [];
+      const box = document.getElementById('cl-warnings'); if (!box) return;
+      const aperto = document.getElementById('cl-warn-list')?.style.display === 'block';
+      box.innerHTML = _wxBox(avvisi, 'cl-warn-list', 'cl-warn-chev', 'toggleChecklistWarn', '');
+      if (aperto && avvisi.length) { const l = document.getElementById('cl-warn-list'); if (l) { l.style.display = 'block'; l.closest('.wx')?.classList.add('open'); } }
+      _wxBind(box, true);
+    }, 700);
+  }
+
+  // Clic su una segnalazione: apre la maschera del capitolo e ne evidenzia lo spazio da completare
+  function _wxBind(box, dalChecklist) {
+    box.querySelectorAll('[data-cap-goto]').forEach(el => el.addEventListener('click', () => {
+      const a = ((state.warnLists || {})[el.getAttribute('data-wl')] || [])[parseInt(el.getAttribute('data-wi'), 10)];
+      state.pendingFocus = a ? { cap: String(a.cap_id), msg: a.messaggio, fix: a.soluzione || '', campo: a.campo || '', idx: (a.idx === undefined ? null : a.idx) } : null;
+      if (dalChecklist) closeChecklist();
+      editChapter(el.getAttribute('data-cap-goto'));
+    }));
+  }
+
+  /* ── Campi lasciati vuoti: avviso direttamente sul campo ─────────────────── */
+  const VUOTO_TXT = 'Il campo è stato lasciato vuoto';
+  function _cap6VuotiHtml(s) {
+    return (s.vuoti || []).map(v => `<div class="vuoto-nota" style="margin:4px 0 8px">${ic('alert', 13)} Il campo ${escHtml(v.campo)} è stato lasciato vuoto: ${escHtml(v.uso)}</div>`).join('');
+  }
+  function _vuotoNotaHtml(extra) {
+    return `<div class="vuoto-nota">${ic('alert', 13)} ${VUOTO_TXT}${extra ? '. ' + escHtml(extra) : ''}</div>`;
+  }
+  function _applyPendingFocus() {
+    const pf = state.pendingFocus;
+    if (!pf || String(pf.cap) !== String(state.currentChapter)) return;
+    state.pendingFocus = null;
+    const cont = document.getElementById('manual-sections');
+    if (!cont) return;
+    document.getElementById('warn-focus')?.remove();
+    document.getElementById('warn-float')?.remove();
+    // Avviso in sovraimpressione, vicino al punto da completare; «Ho capito» lo sposta in alto nel capitolo
+    state.warnPf = pf;
+    const _html = (conBtn) => _alertH('warning', 'Da completare:',
+      `${escHtml(pf.msg || '')}`,
+      `${pf.fix ? `<p class="p-alert__hint" style="margin-top:6px"><b>Come risolvere:</b> ${escHtml(pf.fix)}</p>` : ''}
+       ${conBtn}`,
+      conBtn ? 'id="warn-float-card"' : 'id="warn-focus"');
+    const _float = document.createElement('div');
+    _float.id = 'warn-float';
+    _float.innerHTML = _html(`<button type="button" class="p-btn p-btn--sm" style="margin-top:8px" onclick="App.warnFloatOk()">Ho capito</button>`);
+    document.body.appendChild(_float);
+    // spazio da evidenziare: gruppo/locale indicato, altrimenti il campo, altrimenti l'intero capitolo
+    let el = null;
+    if (pf.campo === 'cap2_gruppi' && pf.idx !== null) el = document.getElementById(`cap2-g${pf.idx}`);
+    else if (pf.campo === 'cap3_locali' && pf.idx !== null) el = document.getElementById(`cap3-l${pf.idx}`);
+    if (!el && pf.campo) el = document.querySelector(`[data-field-id="${pf.campo}"]`) || document.getElementById(`field-${pf.campo}`)?.closest('.field-wrap, [data-field-id]');
+    if (el) {
+      const body = el.querySelector(':scope > .cap2-accordion-body'); if (body) body.classList.add('open');
+      let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
+      el.classList.add('warn-focus-target');
+      const inp = el.querySelector('input:not([type=checkbox]), textarea, select');
+      const stop = () => el.classList.remove('warn-focus-target');
+      el.addEventListener('input', stop, { once: true }); el.addEventListener('change', stop, { once: true });
+      setTimeout(() => { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) {} } }, 120);
+    } else {
+      const w = document.getElementById('warn-focus'); if (w) { w.classList.add('warn-focus-target'); w.scrollIntoView({ block: 'start' }); }
+    }
+    _warnFloatPlace(el);
+  }
+
+  let _warnFloatEl = null, _warnFloatCleanup = null;
+  function _warnFloatPlace(target) {
+    const f = document.getElementById('warn-float'); if (!f) return;
+    _warnFloatEl = target;
+    const place = () => {
+      const fl = document.getElementById('warn-float'); if (!fl) return;
+      const vh = window.innerHeight, h = fl.offsetHeight || 140;
+      let top = vh - h - 90;                       // senza bersaglio: in basso, sopra la barra dei pulsanti
+      if (_warnFloatEl && document.body.contains(_warnFloatEl)) {
+        const r = _warnFloatEl.getBoundingClientRect();
+        top = r.top + 56;                           // appena sotto la testata del punto da completare
+        if (r.bottom < 120 || r.top > vh - 120) top = Math.min(Math.max(r.top + 56, 90), vh - h - 90);
+        top = Math.max(90, Math.min(top, vh - h - 90));
+      }
+      fl.style.top = top + 'px';
+    };
+    place();
+    setTimeout(place, 450); setTimeout(place, 900);
+    const sc = () => place();
+    window.addEventListener('scroll', sc, true); window.addEventListener('resize', sc);
+    _warnFloatCleanup = () => { window.removeEventListener('scroll', sc, true); window.removeEventListener('resize', sc); };
+  }
+  function warnFloatOk() {
+    if (_warnFloatCleanup) { _warnFloatCleanup(); _warnFloatCleanup = null; }
+    document.getElementById('warn-float')?.remove();
+    const pf = state.warnPf; const cont = document.getElementById('manual-sections');
+    if (!pf || !cont) return;
+    document.getElementById('warn-focus')?.remove();
+    // la visuale resta dove è: l'avviso va in cima al capitolo ma il contenuto che si sta guardando non si muove
+    const ancora = (_warnFloatEl && document.body.contains(_warnFloatEl)) ? _warnFloatEl : cont.firstElementChild;
+    const y0 = ancora ? ancora.getBoundingClientRect().top : 0;
+    cont.insertAdjacentHTML('afterbegin', _alertH('warning', 'Da completare:',
+      `${escHtml(pf.msg || '')}`,
+      `${pf.fix ? `<p class="p-alert__hint" style="margin-top:6px"><b>Come risolvere:</b> ${escHtml(pf.fix)}</p>` : ''}
+       <button type="button" class="p-btn p-btn--sm" style="margin-top:8px" onclick="document.getElementById('warn-focus').remove()">Ho capito</button>`,
+      'id="warn-focus"'));
+    if (ancora) {
+      let sc = cont.parentElement;
+      while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+      const d = ancora.getBoundingClientRect().top - y0;
+      if (d) { if (sc && sc !== document.body) sc.scrollTop += d; else window.scrollBy(0, d); }
+    }
   }
 
   function closeChecklist() {
@@ -9402,7 +10629,7 @@ const App = (() => {
     if (!draft || typeof draft !== 'object') return;
     const a = draft.anagrafica = draft.anagrafica || {};
     const scalari = {
-      ragione_sociale: '', partita_iva: '', codice_fiscale: '',
+      ragione_sociale: '', partita_iva: '', codice_fiscale: '', indirizzo_sede_operativa: '',
       indirizzo_sede_legale: '', cap: '', citta: '', provincia: '',
       sede_operativa: '', telefono: '', email: '', pec: '',
       tipologia_attivita: '', codice_ateco: '',
@@ -9425,7 +10652,6 @@ const App = (() => {
     if (!Array.isArray(target) || !target.length) return;
     if (!document.getElementById('checklist-overlay')) {
       await openChecklist();
-      await new Promise(r => setTimeout(r, 90));
     }
     _scrollHighlightChecklist(target);
   }
@@ -9434,33 +10660,49 @@ const App = (() => {
     const ov = document.getElementById('checklist-overlay');
     if (!ov) return null;
     // Miglior match sul data-cl-path (prefisso più lungo che combacia col target)
-    let best = null, bestLen = -1;
+    let best = null, bestLen = -1, bestExact = false;
     ov.querySelectorAll('[data-cl-path]').forEach(el => {
+      if (el.hasAttribute('data-cl-action') && el.getAttribute('data-cl-action') !== 'bool') return; // salta ✕ e + Aggiungi
       let p; try { p = JSON.parse(el.getAttribute('data-cl-path')); } catch (e) { return; }
       if (!Array.isArray(p)) return;
       const n = Math.min(p.length, target.length);
       for (let i = 0; i < n; i++) if (String(p[i]) !== String(target[i])) return;
-      if (n > bestLen) { best = el; bestLen = n; }
+      if (n < target.length && p.length < target.length) { /* percorso piu' corto: solo contenitore */ }
+      const score = n * 10 + (p.length === target.length ? 5 : 0);
+      if (score > bestLen) { best = el; bestLen = score; bestExact = (p.length === target.length && n === target.length); }
     });
-    if (best) return best;
+    if (best) {
+      if (!bestExact) { const c = best.closest('.cl-item, .cl-group'); if (c) return c; }
+      return best;
+    }
     // Fallback: la sottosezione della prima chiave (es. "anagrafica")
     return ov.querySelector(`[data-cl-section="${CSS.escape(String(target[0]))}"]`);
   }
 
   function _scrollHighlightChecklist(target) {
+    const ov = document.getElementById('checklist-overlay');
     const el = _findChecklistTarget(target);
-    if (!el) return;
-    // Espande tutti i <details> antenati (le sezioni chiuse)
+    if (!el || !ov) return;
+    // Espande tutti i <details> antenati (le sezioni chiuse) e toglie il filtro di ricerca
     let d = el.closest('details');
     while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
-    const box = el.closest('.cl-field, .cl-item, .cl-group, .cl-subsec') || el;
+    const box = el.closest('.cl-field, .cl-listitem, .cl-item, .cl-group, .cl-subsec') || el;
+    const body = ov.querySelector('.cl-body');
+    // Scroll istantaneo calcolato sul contenitore, ripetuto dopo l'assestamento del layout
+    const vai = () => {
+      if (!body) { box.scrollIntoView({ block: 'center' }); return; }
+      const r = box.getBoundingClientRect(), b = body.getBoundingClientRect();
+      body.scrollTop += (r.top - b.top) - (b.height / 2 - r.height / 2);
+    };
+    vai();
+    requestAnimationFrame(vai);
     setTimeout(() => {
-      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      box.classList.add('cl-flash');
+      vai();
+      box.classList.remove('cl-flash'); void box.offsetWidth; box.classList.add('cl-flash');
       const inp = box.querySelector('input, textarea, select');
       if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) {} }
       setTimeout(() => box.classList.remove('cl-flash'), 2800);
-    }, 60);
+    }, 280);
   }
 
   function _clSubsection(sectionKey, data) {
@@ -9560,7 +10802,7 @@ const App = (() => {
   }
 
   function _clRenderArray(arr, path) {
-    const addBtn = `<button class="cl-add-btn" data-cl-action="add-item" data-cl-path="${_clPathAttr(path)}">+ Aggiungi</button>`;
+    const addBtn = `<button type="button" class="p-btn p-btn--sm p-add-row" data-cl-action="add-item" data-cl-path="${_clPathAttr(path)}">${ic('plus', 14)} Aggiungi</button>`;
     // Lista compatta di oggetti mono-campo (attrezzature, ruoli…): solo i valori
     if (_clIsSimpleObjList(arr)) {
       const key = _clVisibleKeys(arr[0])[0];
@@ -9643,17 +10885,15 @@ const App = (() => {
     if (typeof value === 'boolean' || _clIsBoolStr(value)) {
       const on = value === true || value === 'True' || value === 'true';
       const vtype = (typeof value === 'boolean') ? 'bool' : 'boolstr';
-      return `<span class="cl-sn" data-cl-path="${p}" data-cl-vtype="${vtype}">
-        <button class="cl-sn-btn${on ? ' on' : ''}" data-cl-action="bool" data-cl-val="1">Sì</button>
-        <button class="cl-sn-btn${!on ? ' on' : ''}" data-cl-action="bool" data-cl-val="0">No</button>
-      </span>`;
+      return `<span class="cl-sn" data-cl-path="${p}" data-cl-vtype="${vtype}">${_segHtml([
+        { label: 'Sì', pressed: on, attrs: ' data-cl-action="bool" data-cl-val="1"' },
+        { label: 'No', pressed: !on, attrs: ' data-cl-action="bool" data-cl-val="0"' }], { sm: true })}</span>`;
     }
     // Scelta a valori fissi (es. presente / non presente / assente) → pulsanti
     const en = _clEnumFor(value);
     if (en) {
       return `<span class="cl-enum" data-cl-path="${p}">
-        ${en.opts.map(([code, lab]) =>
-          `<button class="cl-sn-btn${value === code ? ' on' : ''}" data-cl-action="enum" data-cl-code="${escAttr(code)}">${escHtml(lab)}</button>`).join('')}
+        ${_segHtml(en.opts.map(([code, lab]) => ({ label: escHtml(lab), pressed: value === code, attrs: ` data-cl-action="enum" data-cl-code="${escAttr(code)}"` })), { sm: true })}
       </span>`;
     }
     // Numero → input numerico
@@ -9708,6 +10948,7 @@ const App = (() => {
     }
     const [parent, key] = _clRef(path);
     if (parent) parent[key] = val;
+    _clWarnLive();
   }
 
   function _onChecklistClick(e) {
@@ -9724,8 +10965,7 @@ const App = (() => {
       const val = vtype === 'bool' ? on : (on ? 'True' : 'False');
       const [parent, key] = _clRef(path);
       if (parent) parent[key] = val;
-      span.querySelectorAll('.cl-sn-btn').forEach(b => b.classList.remove('on'));
-      btn.classList.add('on');
+      span.querySelectorAll('.p-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       return;
     }
     if (action === 'remove-item') {
@@ -9746,8 +10986,7 @@ const App = (() => {
       const path = JSON.parse(span.dataset.clPath);
       const [parent, key] = _clRef(path);
       if (parent) parent[key] = btn.dataset.clCode;
-      span.querySelectorAll('.cl-sn-btn').forEach(b => b.classList.remove('on'));
-      btn.classList.add('on');
+      span.querySelectorAll('.p-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       return;
     }
     if (action === 'turno-add') {
@@ -9795,9 +11034,38 @@ const App = (() => {
     if (q) ov.querySelectorAll('.cl-section').forEach(d => { d.open = true; });
   }
 
+  function _nCapModificati() {
+    return (state.currentClient?.chapters || []).filter(c =>
+      c && !c.manual_edit && ((c.form_data && Object.keys(c.form_data).length) || c.output_path)).length;
+  }
+  function _redConfirm(titolo, testo, okLabel) {
+    return new Promise(res => {
+      const o = document.createElement('div');
+      o.className = 'red-confirm-ov';
+      o.innerHTML = `<div class="red-confirm">
+        <div class="red-confirm-h">${_WARN_TRI}<span>${escHtml(titolo)}</span></div>
+        <div class="red-confirm-t">${testo}</div>
+        <div class="red-confirm-b"><button class="btn btn-outline" data-r="0">Annulla</button>
+          <button class="btn red-confirm-ok" data-r="1">${escHtml(okLabel)}</button></div></div>`;
+      o.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-r]');
+        if (!b && ev.target !== o) return;
+        o.remove(); res(!!b && b.getAttribute('data-r') === '1');
+      });
+      document.body.appendChild(o);
+    });
+  }
+
   async function saveChecklist() {
     const path = state.currentClient?.json_path || '';
     if (!path) { toast('Percorso JSON non disponibile.', 'error'); return; }
+    const nMod = _nCapModificati();
+    if (nMod > 0) {
+      const ok = await _redConfirm('Attenzione: perderai le modifiche già fatte',
+        `Sovrascrivendo il JSON <b>tutte le modifiche fatte ai capitoli (${nMod}) andranno perse</b>: i capitoli già compilati verranno rigenerati dai dati corretti. L'operazione non si può annullare.`,
+        'Sì, sovrascrivi e perdi le modifiche');
+      if (!ok) return;
+    }
     showLoading('Salvataggio JSON…');
     const res = await call('save_json', path, state.checklistDraft);
     hideLoading();
@@ -9899,6 +11167,7 @@ const App = (() => {
         serbatoio: !!cap5.serbatoio,
         categoria_ce: !!cap5.categoria_ce,
         gestuali: !!cap5.gestuali,
+        seg_sez: cap5.seg_sez || undefined,
       };
     }
 
@@ -9982,14 +11251,22 @@ const App = (() => {
       cap20.aree.forEach(a => {
         if (!a.classificazione) a.classificazione = {};
         if (!a.classificazione.livello) a.classificazione.livello = 'Basso';
+        // CPI / DPR 151 «Rientra» ⇒ «L'azienda rientra tra quelle elencate nel DPR 151/2011»
+        if ((a.cpi || a.dpr_rientra === 'rientra') && !a.classificazione.c1) {
+          a.classificazione.c1 = true; a.classificazione._c1_auto = true;
+          if (!a.classificazione._livello_manuale) a.classificazione.livello = 'Non Basso';
+        }
       });
+      cap20.idoneita_tecnica = (cap20.idoneita_tecnica === true || String(cap20.idoneita_tecnica || '').trim().toLowerCase() === 'necessaria') ? 'necessaria' : 'non_necessaria';
       if (!cap20.piano_emergenza) cap20.piano_emergenza = {c1:false, c2:false, c3:false, necessario:false};
       // c3 (luoghi rientranti nell'allegato I DPR 151/2011) è DERIVABILE:
       // se almeno un'area rientra nel DPR, c3 = Sì (non si chiede all'utente)
       if (cap20.aree.some(a => a.dpr_rientra === 'rientra')) cap20.piano_emergenza.c3 = true;
-      cap20.piano_emergenza.necessario =
-        !!(cap20.piano_emergenza.c1 || cap20.piano_emergenza.c2 || cap20.piano_emergenza.c3);
+      if (!cap20.piano_emergenza.manuale)
+        cap20.piano_emergenza.necessario =
+          !!(cap20.piano_emergenza.c1 || cap20.piano_emergenza.c2 || cap20.piano_emergenza.c3);
       if (!cap20.livello_formazione) cap20.livello_formazione = '1';
+      if (!Array.isArray(cap20.livelli_formazione) || !cap20.livelli_formazione.length) cap20.livelli_formazione = [String(cap20.livello_formazione)];
       if (!cap20.idoneita_tecnica) cap20.idoneita_tecnica = 'non_necessaria';
       if (cap20.has_cantieri === undefined) cap20.has_cantieri = false;
       data['cap20_editor'] = cap20;
@@ -10125,7 +11402,18 @@ const App = (() => {
   }
 
   /* ── Config ─────────────────────────────────────────────────────────── */
+  // «Indietro» da Impostazioni / RAS: torna alla schermata di provenienza (cliente + sezione), altrimenti Home
+  function _ricordaProvenienza() {
+    if (state.view === 'client' && state.currentClient?.id) state.tornaA = { id: state.currentClient.id, sez: state.clientSection };
+    else if (state.view === 'home') state.tornaA = null;
+  }
+  function tornaIndietroDa() {
+    const t = state.tornaA; state.tornaA = null;
+    if (t && state.history.find(c => c.id === t.id)) showClient(t.id, t.sez); else showHome();
+  }
+
   async function showConfig() {
+    _ricordaProvenienza();
     const cfg = await call('get_config') || {};
     state.config = cfg;
     const nomeEl = document.getElementById('cfg-nome-utente');
@@ -10148,9 +11436,8 @@ const App = (() => {
     ov.innerHTML = `
       <div class="survey-email-card release-modal">
         <h3>Note di rilascio</h3>
-        <div class="release-version">Presidia · versione 1.6</div>
         <p class="release-copyright">Il presente software è stato ideato e sviluppato da
-        <strong>Marco Mancuso</strong>. Opera tutelata ai sensi della normativa vigente in materia
+        <strong>Marco Mancuso</strong> e <strong>Sara Carlorecchio</strong>. Opera tutelata ai sensi della normativa vigente in materia
         di diritto d'autore e proprietà intellettuale. Tutti i diritti sono riservati al titolare.
         È fatto espresso divieto di riproduzione, distribuzione, vendita, sublicenza, modifica o
         qualsiasi forma di utilizzo del software — in tutto o in parte — senza previa autorizzazione
@@ -10228,11 +11515,17 @@ const App = (() => {
 
   /* ── Loading overlay ────────────────────────────────────────────────── */
   function showLoading(msg = 'Caricamento…') {
+    if (state.navigating) return;   // passaggio tra capitoli: nessun lampo di overlay
     document.getElementById('loading-msg').textContent = msg;
-    document.getElementById('loading-overlay').classList.add('visible');
+    const ov = document.getElementById('loading-overlay');
+    if (ov.classList.contains('visible') || _loadT) return;
+    // compare solo se l'operazione dura più di ~150 ms: niente lampo per quelle veloci
+    _loadT = setTimeout(() => { _loadT = null; ov.classList.add('visible'); }, 150);
   }
+  let _loadT = null;
 
   function hideLoading() {
+    if (_loadT) { clearTimeout(_loadT); _loadT = null; }
     document.getElementById('loading-overlay').classList.remove('visible');
   }
 
@@ -10287,9 +11580,14 @@ const App = (() => {
       ${note ? `<div class="upd-box"><div class="upd-box-t">Novità</div><ul class="upd-list">${note}</ul></div>` : ''}
       <div class="upd-box upd-steps"><div class="upd-box-t">Come aggiornare</div>
         <ol><li>Apri <b>GitHub Desktop</b></li><li>Premi <b>Fetch origin</b>, poi <b>Pull origin</b></li>
-        <li><b>Chiudi e riapri</b> Presidia</li></ol></div>
+        <li><b>Chiudi e riapri</b> Presidia</li></ol>
+        <details class="upd-help"><summary>Compare l'errore «Unable to pull when changes are present»?</summary>
+          <p>Succede quando i file dell'app in questa cartella risultano modificati. Non perdi nulla: i clienti sono salvati a parte, nei Documenti.</p>
+          <ol><li>In GitHub Desktop apri la scheda <b>Changes</b></li>
+            <li>Tasto destro su un file → <b>Discard all changes…</b> → conferma</li>
+            <li>Premi di nuovo <b>Pull origin</b></li></ol></details></div>
       <div class="upd-act">
-        <button class="btn btn-primary upd-go" onclick="App.updaterOpenGithub()">Apri GitHub</button>
+        <button class="btn btn-primary upd-go" onclick="App.updaterOpenGithub()">Apri GitHub Desktop</button>
         ${info.obbligatorio ? '' : '<button class="btn btn-ghost upd-later" onclick="App.updaterLater()">Più tardi</button>'}
       </div>
       ${info.obbligatorio ? '<p class="upd-oblig">Questo aggiornamento è obbligatorio.</p>' : ''}
@@ -10340,7 +11638,7 @@ const App = (() => {
     bar.className = 'update-banner';
     bar.innerHTML =
       `<span class="ub-ico">${ic('download', 16)}</span>` +
-      `<span class="ub-txt">È disponibile una nuova versione${ver ? ` (${ver})` : ''} · scaricala da GitHub</span>` +
+      `<span class="ub-txt">È disponibile una nuova versione${ver ? ` (${ver})` : ''} · aggiornala con GitHub Desktop</span>` +
       `<span class="ub-actions"><button class="ub-btn ub-primary" onclick="App.updaterShow()">Dettagli</button></span>` +
       `<button class="ub-close" title="Chiudi" onclick="App.updaterDismiss()">${ic('x', 14)}</button>`;
     document.body.appendChild(bar);
@@ -10401,6 +11699,38 @@ const App = (() => {
       el.classList.add('out');
       el.addEventListener('animationend', () => el.remove(), { once: true });
     }, duration);
+  }
+
+  /* Selettore Sì/No e scelte brevi (DESIGN.md §5.2): stesso markup di PUI.seg(), in forma di stringa HTML.
+     opts: [{label, onclick, pressed, id}]. L'opzione scelta ha aria-pressed="true" (blu pieno, sempre). */
+  // ── Avvisi (Passaggio 4): stesso markup di PUI.alert (testo con HTML ammesso) ──
+  const _ALERT_IC = {
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',
+    success: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+    warning: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+    danger: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'
+  };
+  const _alertIcon = (tone) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_ALERT_IC[tone] || _ALERT_IC.info}</svg>`;
+  const _alertH = (tone, title, bodyHtml, extraHtml = '', attrs = '') =>
+    `<div class="p-alert p-alert--${tone}" role="${tone === 'danger' ? 'alert' : 'note'}" ${attrs}><span class="p-alert__icon">${_alertIcon(tone)}</span><div class="p-alert__body"><p>${title ? `<span class="p-alert__title">${title}</span> ` : ''}${bodyHtml}</p>${extraHtml}</div></div>`;
+
+  // ── Pulsanti (Passaggio 3): stesso markup di PUI.addRow / PUI.addBlock / PUI.removeButton ──
+  const _addRowH   = (onclick, label, attrs = '') => `<button type="button" class="p-btn p-btn--sm p-add-row" ${attrs} onclick="${onclick}">${ic('plus', 14)} ${label}</button>`;
+  const _addBlockH = (onclick, label) => `<button type="button" class="p-add-block" onclick="${onclick}">+ ${label}</button>`;
+  const _rmH       = (onclick, label = 'Elimina') => `<button type="button" class="p-btn p-btn--icon p-btn--danger" aria-label="${label}" title="${label}" onclick="${onclick}">${ic('x', 16)}</button>`;
+
+  function _segHtml(opts, o = {}) {
+    return `<div class="p-seg${o.sm ? ' p-seg--sm' : ''}"${o.id ? ` id="${o.id}"` : ''} role="group" aria-label="${escAttr(o.label || '')}">` +
+      opts.map(x => `<button type="button" class="p-seg__opt"${x.id ? ` id="${x.id}"` : ''} aria-pressed="${x.pressed ? 'true' : 'false'}"${x.onclick ? ` onclick="${x.onclick}"` : ''}${x.attrs || ''}>${x.label}</button>`).join('') +
+      `</div>`;
+  }
+  const _segSiNo = (si, onSi, onNo, o = {}) => _segHtml([
+    { label: 'Sì', pressed: si === true, onclick: onSi, id: o.idSi },
+    { label: 'No', pressed: si === false, onclick: onNo, id: o.idNo }], o);
+  // imposta l'opzione scelta (indice) di un selettore già in pagina
+  function _segSet(group, idx) {
+    if (!group) return;
+    group.querySelectorAll('.p-seg__opt').forEach((b, i) => b.setAttribute('aria-pressed', String(i === idx)));
   }
 
   /* ── Utilities ──────────────────────────────────────────────────────── */
@@ -10635,6 +11965,8 @@ const App = (() => {
         );
       }
     }
+    // Esportazione riuscita: la checklist PDF non serve più (pesa) → eliminata
+    try { const _e = await call('checklist_elimina', client.json_path || ''); if (_e && _e.eliminata) { state.checklistPath = ''; state.ckOpen = false; state.vbOpen = false; state.vbDisp = false; document.body.classList.remove('vb-open'); toast('Checklist e verbale PDF eliminati dopo l\'esportazione', 'info', 3500); } } catch (e) {}
     await refreshHistory();
     const updated = state.history.find(c => c.json_path === client.json_path);
     if (updated) { state.currentClient = updated; renderChaptersList(updated); }
@@ -10667,12 +11999,12 @@ const App = (() => {
 
   return {
     init, showHome, showClient, showConfig, toggleTheme,
-    pickJson, chiudiChangelog, openTechDrive, apriDrive, driveChiudi, driveApriBrowser, driveApriClienteBrowser, driveApriUrl, driveOrdine, driveRecenti, driveLettera, driveAggiorna, driveFiltro, driveScegli, driveIndietro, driveScarica, onDragOver, onDragLeave, onDrop, dismissImportSuccess,
+    pickJson, chiudiChangelog, openTechDrive, apriDrive, driveChiudi, driveApriBrowser, driveApriClienteBrowser, driveApriUrl, driveOrdine, driveSortMenu, driveRecenti, driveLettera, driveAggiorna, driveFiltro, driveScegli, driveIndietro, driveScarica, onDragOver, onDragLeave, onDrop, dismissImportSuccess,
     apriRas, apriRasCliente, rasScegli, rasApriRecente, rasChiudi, rasCampo, rasGenera, rasApriCartella,
-    onPickTipoDvr, toggleDvrType, onToggleCap2Semplificato, setClientSection, generaAllegati,
+    toggleChecklistSplit, ckZoom, toggleVerbale, vbZoom, strumentoApri, strumentoSalva, strumentoElimina, onPickTipoDvr, toggleDvrType, onToggleCap2Semplificato, setClientSection, generaAllegati,
     apriCartellaAllegati, apriCartellaAllegatiCliente, apriAllegato, apriAllegatoN, onToggleAllegato,
     esportaAllegatiPdf, chiudiAlg32Fullscreen, onAlg32Toggle, onAlg32Pos,
-    onPianoTecnico, onPianoEstintorePeso, generaPiano,
+    onPianoTecnico, onPianoEstintorePeso, generaPiano, pianoToggle, pianoOpz, pianoCampo, pianoExpand, pianoAuto,
     generaLettera, apriCartellaLettera, onLetteraToggle, onLetteraCampo, letteraAuto,
     letteraExpand, letteraExpandAll,
     onToggleTemplateCap, onToggleCapitoloEscluso, toggleShowExcluded,
@@ -10694,15 +12026,16 @@ const App = (() => {
     // Cap2 editor
     toggleCap2Group, onCap2FieldChange, onCap2SchedaChange,
     onCap2ListSync, onCap2ListAdd, onCap2ListRemove,
-    addCap2Fase, removeCap2Fase, onCap2FaseDpiToggle, filterDpi,
+    addCap2Fase, importaFasiDaDescrizione, removeCap2Fase, onCap2FaseDpiToggle, filterDpi,
     // Cap3 editor
     toggleCap3Locale, onCap3FieldChange, onCap3RischioChange, onCap3PresenteToggle,
     onCap3AddManual, onCap3AddLocale, onCap3RemoveLocale,
     // Cap4 editor
-    onCap4Change, onCap4AttrChange, onCap4AttrInclude, onCap4Ispezione,
-    onCap4AttrFilter, onCap4AttrAdd, onCap4AttrRemove,
+    onCap4Change, onCap4Imp, onCap4AttrChange, onCap4AttrInclude, onCap4Ispezione,
+    onCap4AttrFilter, onCap4AttrShowIncl, onCap4AttrAdd, onCap4AttrRemove,
+    onCap4ProcUse, onCap4ProcSearch, onCap4ProcPick, onCap4ProcAllSuggested,
     // Cap5 editor
-    onCap5Toggle,
+    warnFloatOk, onCap5Toggle, onCap5Sez, onCap5Cartello, onCap5CartTutti, onCap5Extra, onCap5Aggiungi,
     // Cap1 turno picker
     onTurnoChange, onTurniSemplice,
     // Cap8 editor
@@ -10715,8 +12048,8 @@ const App = (() => {
     onCap0Toggle,
     onCap0DataEmissione,
     onCap0SuperG,
-    openChecklist, closeChecklist, saveChecklist, toggleClientWarn, toggleChecklistWarn, gotoChecklistField,
-    onCap20PE, onCap20LF, onCap20Global, onCap20Strategia,
+    openChecklist, closeChecklist, saveChecklist, toggleClientWarn, showClientWarn, toggleChecklistWarn, gotoChecklistField,
+    onCap20Idon, onCap20AddArea, onCap20DupArea, onCap20DelArea, onCap20PE, onCap20PEOvr, onCap20StratField, onCap20StratAdeg, onCap20LF, onCap20Global, onCap20Strategia,
     onCap20DprSearch, onCap20DprSelect, onCap20DprBlur,
     toggleC20Area,
     // Cap6 editor
@@ -10732,7 +12065,7 @@ const App = (() => {
     // Cap14 editor
     pickSchedaValutazione, removeSchedaValutazione,
     onCap14SchedaToggle, onCap14Search,
-    onCap14ProdName, onCap14ProdRemove, onCap14ProdAdd,
+    onCap14ProdName, onCap14ProdRemove, onCap14ProdGroup, onCap14ProdAdd,
     onCap14ProdSchedaSearch, onCap14ProdSchedaPick, onCap14ProdUseSuggested,
     // Cap7 editor
     onC7SchedaToggle, onC6bModelloToggle, onCap6bField, onCap6bMis, cap6bToggleAdd, cap6bAggiungi, cap6bRimuovi, onCap7Field, onCap7Misura, onCap7Libero, saveCap7Schede,
@@ -10746,7 +12079,7 @@ const App = (() => {
     // Cap11 editor
     onC11Acc, onC11GruppoField, onC11Toggle, onC11Att, onC11AddAtt, onC11RemoveAtt, onC11Presc,
     onC11AddGruppo, onC11RemoveGruppo, onC11PrescrizioneGen,
-    exportClientDocx, exportClientPdf, exportAllTogether, compileAllToFolder,
+    backClient, tornaIndietroDa, grpOpenToggle, exportClientDocx, exportClientPdf, exportAllTogether, compileAllToFolder,
     showReleaseNotes,
     toast, showLoading, hideLoading,
     // Aggiornamenti GitHub

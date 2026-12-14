@@ -6,23 +6,23 @@
 	<dict>
 		<key>Resources/assets/Logo_stone.png</key>
 		<data>
-		bLe83K4e1yU5vQ6MZmhtX/Hk29U=
+		7wN0FUmsDdHkcRyXX/apD8/m3Y4=
 		</data>
 		<key>Resources/assets/stone_icon.icns</key>
 		<data>
-		3h36M88fA5LMnnbeCFInLtZ4ovY=
+		8BtAyUizv63DT18QOkMbTghnnKk=
 		</data>
 		<key>Resources/assets/stone_icon.ico</key>
 		<data>
-		npLbXk0Uu3wTvJW5y8iPmmooqPI=
+		A5CoK/OzVNAroLWk2WTvLpleuJA=
 		</data>
 		<key>Resources/assets/stone_icon.png</key>
 		<data>
-		a+XeO8lkRBZmMad2nOlSjxITGEc=
+		s6X+WB/HxnPk7qDKth6gg1FKhrA=
 		</data>
 		<key>Resources/base_library.zip</key>
 		<data>
-		wtsO3qzRSyhGpJX+R19dAUJglMA=
+		DTbgeo0Ifqq4QWUc16SOT7G7VxY=
 		</data>
 		<key>Resources/certifi/cacert.pem</key>
 		<data>
@@ -166,35 +166,55 @@
 		</data>
 		<key>Resources/stone_icon.icns</key>
 		<data>
-		3h36M88fA5LMnnbeCFInLtZ4ovY=
+		8BtAyUizv63DT18QOkMbTghnnKk=
+		</data>
+		<key>Resources/web/DESIGN.md</key>
+		<data>
+		jDzvf2FgTqZedsvu2Yyc0caMCqw=
 		</data>
 		<key>Resources/web/Logo_stone.png</key>
 		<data>
-		bLe83K4e1yU5vQ6MZmhtX/Hk29U=
+		7wN0FUmsDdHkcRyXX/apD8/m3Y4=
 		</data>
 		<key>Resources/web/activation.html</key>
 		<data>
-		9Ow2fgh46AQgZ2PSsMJX1H2cF3c=
+		SkbtLXTUGEVQG5RkLnQXlWVsKJ8=
 		</data>
 		<key>Resources/web/app.js</key>
 		<data>
-		K5x705pc8dlOSMntpHicO/WKMJ0=
+		0OY4VZ7sijfyLCsBxMknvJVmGgo=
+		</data>
+		<key>Resources/web/catalogo.html</key>
+		<data>
+		Usd2tDUf/hD+NJKVdnVH638A4Uw=
 		</data>
 		<key>Resources/web/index.html</key>
 		<data>
-		Ecku+XhVgMOFgIRHUwAtFzyVapw=
+		VvEhItOFPkDIn7q6IuNV4wU/v9c=
+		</data>
+		<key>Resources/web/presidia-ui.css</key>
+		<data>
+		6tuws1uSeNpwjcaq2ALEWOQH8/c=
+		</data>
+		<key>Resources/web/presidia-ui.js</key>
+		<data>
+		54c5zDedPVgrL0lLEBnekBHkDM0=
 		</data>
 		<key>Resources/web/splash.html</key>
 		<data>
-		jlPD4YHRtB49ZpbUUZ8UN2mdQOQ=
+		6NvR0VKtZZCEAV4516KNX6bniio=
 		</data>
 		<key>Resources/web/stone_icon.png</key>
 		<data>
-		a+XeO8lkRBZmMad2nOlSjxITGEc=
+		s6X+WB/HxnPk7qDKth6gg1FKhrA=
 		</data>
 		<key>Resources/web/style.css</key>
 		<data>
-		1wLCQY3yl0PFh8+IOpg3qq05NR4=
+		rgy3IqtncqSC3dZoaWSl3vRR4a0=
+		</data>
+		<key>Resources/web/tm.js</key>
+		<data>
+		Wx9bB4sGNNRYHzsKg81VAFSKhfg=
 		</data>
 		<key>Resources/webview/js/api.js</key>
 		<data>
@@ -1278,35 +1298,35 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			1GlQkqzJQlFNu0Sm7lYZ5Aw4qMky6whETnZOq2xp2JI=
+			oP5BTXWIqDMoiOfhZyZWjdHKdSLnCzmo6S4ipwGgX6o=
 			</data>
 		</dict>
 		<key>Resources/assets/stone_icon.icns</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			71rWmpx8mz/JHQyTqsoHlDq5y+7PD4uGhp6cpM0lKsk=
+			5fbbgLf5CGR7YRfMnWVzh6qxoWzj2jigGMzQODB/KC4=
 			</data>
 		</dict>
 		<key>Resources/assets/stone_icon.ico</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			FbzrWEAye1AhXTSXXr32h2+DECG+PefO8cH/2H0Jj+4=
+			3PTpIoYEqeaUDNyJBhYqsxJM5eezm64ZMmayslhTfPg=
 			</data>
 		</dict>
 		<key>Resources/assets/stone_icon.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			2CAX5jOvZ1xN4KnskCqhqszXM6AtIhzFIUbskIpGN+U=
+			XeBWpl+x8J/MXkQrONBm37J8HjU27lY0vZBrzYmLvhU=
 			</data>
 		</dict>
 		<key>Resources/base_library.zip</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			fK0IFsAp51sBx701H3ZUY0P96FTP+gZefvyWXN+Cp4Q=
+			xGx2A1jPU4eznaIxkbediTzjlTPs248YBdaE/M/0zA8=
 			</data>
 		</dict>
 		<key>Resources/certifi/cacert.pem</key>
@@ -1693,56 +1713,91 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			71rWmpx8mz/JHQyTqsoHlDq5y+7PD4uGhp6cpM0lKsk=
+			5fbbgLf5CGR7YRfMnWVzh6qxoWzj2jigGMzQODB/KC4=
+			</data>
+		</dict>
+		<key>Resources/web/DESIGN.md</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			MwM50cmxxAGV7omDz0p2SYc9yG8qXBlgsNZc35nGn1Q=
 			</data>
 		</dict>
 		<key>Resources/web/Logo_stone.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			1GlQkqzJQlFNu0Sm7lYZ5Aw4qMky6whETnZOq2xp2JI=
+			oP5BTXWIqDMoiOfhZyZWjdHKdSLnCzmo6S4ipwGgX6o=
 			</data>
 		</dict>
 		<key>Resources/web/activation.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			83jn6oJgMFFnB4bSCQXiVtynjV9TDIPgNdPYe6ZRgBg=
+			mJdbp92Hfv8XzBG5K9DA0v83TcoYOlZlMu5xG9ol4Xc=
 			</data>
 		</dict>
 		<key>Resources/web/app.js</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Jucqv4QZeHH39D/UuPUnRiDJ/MsrOfceFitlrlAo8zQ=
+			PVufqpdTxRr3j8SEl246DybJ1lk6d8SRVsjemp1Tgbc=
+			</data>
+		</dict>
+		<key>Resources/web/catalogo.html</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			9vfwG5WYfNg4PjW4qMOhJBQVNspCNQfqO07qgmIcyK4=
 			</data>
 		</dict>
 		<key>Resources/web/index.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			49qiVYRei3IVShbj1urZfCeW0LMXqanc833z3R3CoZY=
+			U4QawY7JdB+3JodbIy5qaE7FSnro49q9yLE5A89z/Dg=
+			</data>
+		</dict>
+		<key>Resources/web/presidia-ui.css</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			f0H2iw/V9cJ5lOKLthkYGiMkiVpatWXoVwUrlK0bvP4=
+			</data>
+		</dict>
+		<key>Resources/web/presidia-ui.js</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			C/Rw8Va1GixLgI8klqGcz+cxZqog93/byy838YshEC0=
 			</data>
 		</dict>
 		<key>Resources/web/splash.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			In6tlKjnprmtca1/5UqMxDDTgcYGltU6gwn+gRO6Izo=
+			VCNBnjMhDRC1A46Ig1twhwdlLLiKRJwhGY8oKNFYujM=
 			</data>
 		</dict>
 		<key>Resources/web/stone_icon.png</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			2CAX5jOvZ1xN4KnskCqhqszXM6AtIhzFIUbskIpGN+U=
+			XeBWpl+x8J/MXkQrONBm37J8HjU27lY0vZBrzYmLvhU=
 			</data>
 		</dict>
 		<key>Resources/web/style.css</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			sy3Vuls+4fOWF19tMksehR4fsJTxjV284kE09qzuFrQ=
+			5i9in/xLfQdjcFaQQT4achR/rsFtD/eWtGZteQuqvJY=
+			</data>
+		</dict>
+		<key>Resources/web/tm.js</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			gXblUERQHlbuNBPW+G5q9/jy2KE046ucwmYUuCfgW4Q=
 			</data>
 		</dict>
 		<key>Resources/webview/js/api.js</key>

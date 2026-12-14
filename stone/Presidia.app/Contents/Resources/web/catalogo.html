@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presidia — catalogo componenti</title>
+<link rel="stylesheet" href="presidia-ui.css">
+<style>
+  /* Solo per l'impaginazione del catalogo, non fa parte delle regole */
+  body { margin: 0; }
+  .cat-layout { display: flex; min-height: 100vh; }
+  .cat-section { display: flex; flex-direction: column; gap: var(--p-s4); }
+  .cat-label { font-size: var(--p-fs-note); color: var(--p-text-secondary); }
+  .cat-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--p-s3); }
+  .cat-swatch { display: flex; flex-direction: column; gap: 6px; font-size: var(--p-fs-note); color: var(--p-text-label); }
+  .cat-swatch span:first-child { height: 44px; border-radius: var(--p-radius); border: 1px solid var(--p-border); }
+</style>
+</head>
+<body class="p-app">
+<div class="cat-layout">
+  <nav class="p-sidebar" aria-label="Menu principale">
+    <button type="button" class="p-sidebar__item" aria-current="page" aria-label="Home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+    </button>
+    <button type="button" class="p-sidebar__item" aria-label="Carica JSON">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/><path d="M12 4v12M7 9l5-5 5 5"/></svg>
+    </button>
+  </nav>
+
+  <div style="flex:1; min-width:0">
+    <main class="p-page">
+      <div id="crumb"></div>
+      <div class="p-page__head">
+        <div>
+          <h1 class="p-page__title">Catalogo componenti</h1>
+          <p class="p-page__subtitle">Ogni componente di Presidia, in un solo posto. Regole d'uso in DESIGN.md.</p>
+        </div>
+        <div id="theme"></div>
+      </div>
+
+      <section class="p-card"><div class="p-card__body">
+        <div class="cat-section">
+          <h2 class="p-h2">Colori di base</h2>
+          <div class="cat-swatches">
+            <div class="cat-swatch"><span style="background:var(--p-primary)"></span><span>--p-primary</span></div>
+            <div class="cat-swatch"><span style="background:var(--p-bg)"></span><span>--p-bg</span></div>
+            <div class="cat-swatch"><span style="background:var(--p-surface)"></span><span>--p-surface</span></div>
+            <div class="cat-swatch"><span style="background:var(--p-text)"></span><span>--p-text</span></div>
+            <div class="cat-swatch"><span style="background:var(--p-text-secondary)"></span><span>--p-text-secondary</span></div>
+            <div class="cat-swatch"><span style="background:var(--p-border)"></span><span>--p-border</span></div>
+          </div>
+        </div>
+        <div class="cat-section">
+          <h2 class="p-h2">Etichette di stato</h2>
+          <div class="p-inline" id="badges"></div>
+          <div class="p-inline"><span class="cat-label">Contatore:</span><span id="count"></span></div>
+        </div>
+      </div></section>
+
+      <section class="p-card"><div class="p-card__body">
+        <div class="cat-section">
+          <h2 class="p-h2">Testi</h2>
+          <h1 class="p-h1">Cap. 20 — Valutazione del rischio incendio</h1>
+          <h2 class="p-h2">A — Pericoli di incendio</h2>
+          <h3 class="p-h3">Materiali combustibili</h3>
+          <p style="margin:0">Testo normale delle righe e dei campi.</p>
+          <p class="p-section-note">Nota: spiegazione breve sotto un titolo.</p>
+        </div>
+        <div class="cat-section">
+          <h2 class="p-h2">Pulsanti</h2>
+          <div class="p-inline" id="buttons"></div>
+          <div id="addblock"></div>
+        </div>
+      </div></section>
+
+      <section class="p-card"><div class="p-card__body">
+        <div class="cat-section">
+          <h2 class="p-h2">Scelte</h2>
+          <p class="p-section-note">L'opzione scelta è sempre blu, qualunque sia la risposta.</p>
+          <div id="rows"></div>
+          <div class="p-inline"><span class="cat-label">2–4 opzioni:</span><span id="seg3"></span></div>
+          <div class="p-inline"><span class="cat-label">5 o più:</span><span id="select" style="min-width:260px"></span></div>
+          <div class="p-inline"><span class="cat-label">Solo impostazioni immediate:</span><span id="switch"></span></div>
+        </div>
+        <div class="cat-section">
+          <h2 class="p-h2">Campi</h2>
+          <div class="p-fields" id="fields"></div>
+        </div>
+        <div class="cat-section">
+          <h2 class="p-h2">Elenco di spunte</h2>
+          <div class="p-inline"><input class="p-input" style="max-width:320px" placeholder="Cerca attrezzatura" aria-label="Cerca attrezzatura"><span class="p-count">405 procedure</span></div>
+          <div class="p-checklist" id="checklist"></div>
+        </div>
+      </div></section>
+
+      <section class="cat-section">
+        <h2 class="p-h2">Avvisi</h2>
+        <div class="p-stack" id="alerts"></div>
+      </section>
+
+      <section class="cat-section">
+        <h2 class="p-h2">Gruppi</h2>
+        <div class="p-stack" id="groups"></div>
+      </section>
+
+      <section class="cat-section">
+        <h2 class="p-h2">Matrice P × D</h2>
+        <div class="p-table-wrap">
+          <table class="p-table">
+            <thead><tr><th class="p-num">N.</th><th>Rischio</th><th>P × D</th><th class="p-num">R</th></tr></thead>
+            <tbody id="matrix"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="cat-section">
+        <h2 class="p-h2">Stato vuoto e modulo in sviluppo</h2>
+        <div class="p-fields" id="empties"></div>
+      </section>
+    </main>
+
+    <div class="p-actionbar"><div class="p-actionbar__inner">
+      <span class="p-actionbar__status">Bozza salvata alle 15:32</span>
+      <button type="button" class="p-btn">Anteprima</button>
+      <button type="button" class="p-btn">‹ Cap. 17</button>
+      <button type="button" class="p-btn p-btn--primary">Cap. 21 ›</button>
+    </div></div>
+  </div>
+</div>
+
+<script src="presidia-ui.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  $('crumb').append(PUI.breadcrumb([{ label: 'DVR' }, { label: 'Resilienza Srl' }, { label: 'Catalogo' }]));
+  $('theme').append(PUI.switch({ label: 'Tema scuro', onChange: (on) => document.documentElement.setAttribute('data-theme', on ? 'dark' : 'light') }));
+
+  Object.keys(PUI.STATI).forEach((k) => $('badges').append(PUI.badge(k)));
+  $('count').append(PUI.count('17 campi'));
+
+  $('buttons').append(
+    PUI.button({ label: 'Prossimo capitolo', variant: 'primary' }),
+    PUI.button({ label: 'Anteprima' }),
+    PUI.button({ label: 'Mostra tutti', variant: 'ghost' }),
+    PUI.button({ label: 'Sovrascrivi JSON', variant: 'danger' }),
+    PUI.addRow({ label: 'Aggiungi riga' }),
+    PUI.removeButton({})
+  );
+  $('addblock').append(PUI.addBlock({ label: 'Aggiungi gruppo omogeneo' }));
+
+  [['Carta e cartone', true], ['Vernici e solventi infiammabili', false], ['Impianto elettrico come sorgente di innesco', null]]
+    .forEach(([t, v]) => $('rows').append(PUI.row({ text: t, control: PUI.seg({ value: v, label: t }) })));
+  $('rows').append(PUI.row({ text: 'Compartimentazione verso altre attività', note: 'Con «non applicabile»', control: PUI.siNoNa({ value: 'na' }) }));
+  $('seg3').append(PUI.seg({ options: ['Livello 1', 'Livello 2', 'Livello 3'], value: 'Livello 1', label: 'Livello formazione' }));
+  $('select').append(PUI.select({ placeholder: 'Seleziona il settore di attività', options: ['Ristoranti e simili', 'Uffici', 'Commercio', 'Edilizia', 'Metalmeccanica'] }));
+  $('switch').append(PUI.switch({ label: 'Esempio', checked: true }));
+
+  $('fields').append(
+    PUI.field({ label: 'Locale', required: true, control: Object.assign(document.createElement('input'), { className: 'p-input', value: 'Intera attività' }), id: 'f1' }),
+    PUI.field({ label: 'Numero lavoratori totali', required: true, hint: 'Compresi titolari e soci lavoratori.', control: Object.assign(document.createElement('input'), { className: 'p-input', type: 'number', placeholder: '26' }), id: 'f2' })
+  );
+
+  ['CABINA VERNICIATURA-DESKTOP-S7JP78N', 'Banco frigo', 'DISTRUGGI DOCUMENTI ΓÇô TRITACARTA', 'Furgone frigo 0┬░C', 'SALDATRICE PVC AD ARIA CALDA', 'Lampada FOTOPOLIMERIZZANTE. docx']
+    .forEach((raw, i) => {
+      const lab = document.createElement('label'); lab.className = 'p-checklist__item';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = i === 1;
+      lab.append(cb, PUI.cleanLabel(raw)); $('checklist').append(lab);
+    });
+
+  $('alerts').append(
+    PUI.alert({ tone: 'info', title: 'Come si compila.', text: 'Apri ogni gruppo omogeneo e scegli i modelli di movimentazione svolti.' }),
+    PUI.alert({ tone: 'success', title: '14 campi presi dal JSON.', text: 'Sono già compilati: controllali e modifica solo se serve.' }),
+    PUI.alert({ tone: 'warning', title: 'Nessun dato di traino e spinta nel JSON.', text: 'Scegli un modello o aggiungi una valutazione specifica.' }),
+    PUI.alert({ tone: 'danger', title: 'Template non trovato.', text: 'Controlla la cartella di supporto nelle impostazioni.' })
+  );
+
+  const g1 = PUI.group({ number: 1, title: 'Gruppo omogeneo — Baristi', count: '3 schede', actions: [PUI.removeButton({ label: 'Elimina gruppo' })] });
+  g1.body.append(PUI.row({ text: 'Rischio MMC segnalato', control: PUI.seg({ value: true }) }), PUI.addRow({ label: 'Aggiungi movimentazione' }));
+  const g2 = PUI.group({ number: 2, title: 'Gruppo omogeneo — Addetti cucina', count: '0 schede', open: false });
+  $('groups').append(g1.root, g2.root, PUI.addBlock({ label: 'Aggiungi gruppo omogeneo' }));
+
+  function pd(p, d) {
+    const wrap = document.createElement('div'); wrap.className = 'p-pd';
+    [['P', p], ['D', d]].forEach(([lab, val]) => {
+      const l = document.createElement('span'); l.className = 'p-pd__label'; l.textContent = lab; wrap.append(l);
+      [1, 2, 3, 4].forEach((n) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'p-pd__opt'; b.textContent = n; b.setAttribute('aria-pressed', String(n === val)); wrap.append(b); });
+    });
+    return wrap;
+  }
+  [[1, 'Elettrico (utilizzo impianti)', 2, 2, 'medium'], [2, 'Ustioni termiche', 1, 2, 'low'], [3, 'Lavoro notturno', null, null, null]]
+    .forEach(([n, t, p, d, c]) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="p-num">${n}</td><td>${t}</td><td></td><td class="p-num"></td>`;
+      tr.children[2].append(pd(p, d)); tr.children[3].append(PUI.risk(p && d ? p * d : null, c));
+      $('matrix').append(tr);
+    });
+
+  $('empties').append(
+    PUI.empty({ title: 'Nessun JSON RAS caricato', text: 'Carica il file esportato dalla checklist RAS.', action: PUI.button({ label: 'Carica JSON RAS', variant: 'primary' }) }),
+    PUI.empty({ title: 'HACCP — Igiene e sicurezza alimentare', text: 'Modulo in sviluppo: sarà disponibile prossimamente.', locked: true })
+  );
+</script>
+</body>
+</html>
